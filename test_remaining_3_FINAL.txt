@@ -1,0 +1,53 @@
+================================================================================
+TESTING REMAINING 3 INVENTORY FUNCTIONS
+================================================================================
+
+[12:45:53] Found existing product: prd-03fb06974dda
+
+SETUP: Creating warehouses...
+----------------------------------------
+[12:45:53] Testing warehouse-create...
+  [PASS] warehouse-create (1332ms)
+[12:45:55] Created warehouse 1: loc-6c327792cc5e
+[12:45:55] Testing warehouse-create...
+  [PASS] warehouse-create (141ms)
+[12:45:55] Created warehouse 2: loc-6f8e158db379
+
+SETUP: Adding stock to warehouse 1...
+[12:45:55] Testing inventory-receipt...
+  [PASS] inventory-receipt (1496ms)
+[12:45:56] Added 200 units of stock to warehouse 1
+
+================================================================================
+TEST 1: inventory-issue
+================================================================================
+[12:45:56] Testing inventory-issue...
+  [FAIL] inventory-issue - InsufficientStockError (1284ms)
+
+================================================================================
+TEST 2: inventory-adjustment
+================================================================================
+[12:45:58] Testing inventory-adjustment...
+  [FAIL] inventory-adjustment - InternalError (1368ms)
+
+================================================================================
+TEST 3: inventory-transfer
+================================================================================
+[12:45:59] Testing inventory-transfer...
+  [FAIL] inventory-transfer - InternalError (1424ms)
+
+================================================================================
+TEST SUMMARY
+================================================================================
+Passed: 0/3
+Failed: 3/3
+Pass Rate: 0.0%
+================================================================================
+Traceback (most recent call last):
+  File "C:\aws\test_remaining_3_functions.py", line 256, in <module>
+    exit(main())
+  File "C:\aws\test_remaining_3_functions.py", line 252, in main
+    print(f"\n\u26a0\ufe0f  {failed} function(s) still need attention")
+  File "C:\Users\User\AppData\Local\Programs\Python\Python310\lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+UnicodeEncodeError: 'charmap' codec can't encode characters in position 2-3: character maps to <undefined>
