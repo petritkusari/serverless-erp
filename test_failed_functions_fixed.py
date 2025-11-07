@@ -248,20 +248,13 @@ def main():
     print("\n3. Testing inventory-receipt...")
     if product_id and location_id_1:
         result, success = test_function("inventory-receipt", {
-            "operation": "RECEIPT",
-            "organization_id": ORG_ID,
             "data": {
-                "receipt_id": f"IR-TEST-{int(time.time())}",
                 "location_id": location_id_1,
-                "items": [
-                    {
-                        "product_id": product_id,
-                        "quantity": 100,
-                        "unit_price": 50.00
-                    }
-                ]
+                "product_id": product_id,
+                "quantity": 100,
+                "cost_per_unit": 50.00
             },
-            "user_context": {"user_id": "test-user", "principal": "test@example.com"}
+            "user_context": {"user_id": "test-user"}
         })
 
         if success:
@@ -276,19 +269,12 @@ def main():
     print("\n4. Testing inventory-issue...")
     if product_id and location_id_1:
         result, success = test_function("inventory-issue", {
-            "operation": "ISSUE",
-            "organization_id": ORG_ID,
             "data": {
-                "issue_id": f"II-TEST-{int(time.time())}",
                 "location_id": location_id_1,
-                "items": [
-                    {
-                        "product_id": product_id,
-                        "quantity": 5
-                    }
-                ]
+                "product_id": product_id,
+                "quantity": 5
             },
-            "user_context": {"user_id": "test-user", "principal": "test@example.com"}
+            "user_context": {"user_id": "test-user"}
         })
 
         if success:
@@ -303,20 +289,13 @@ def main():
     print("\n5. Testing inventory-adjustment...")
     if product_id and location_id_1:
         result, success = test_function("inventory-adjustment", {
-            "operation": "ADJUST",
-            "organization_id": ORG_ID,
             "data": {
-                "adjustment_id": f"IA-TEST-{int(time.time())}",
                 "location_id": location_id_1,
-                "adjustments": [
-                    {
-                        "product_id": product_id,
-                        "quantity_change": 3,
-                        "reason": "Test adjustment"
-                    }
-                ]
+                "product_id": product_id,
+                "quantity_change": 3,
+                "reason": "Test adjustment"
             },
-            "user_context": {"user_id": "test-user", "principal": "test@example.com"}
+            "user_context": {"user_id": "test-user"}
         })
 
         if success:
@@ -331,20 +310,13 @@ def main():
     print("\n6. Testing inventory-transfer...")
     if product_id and location_id_1 and location_id_2:
         result, success = test_function("inventory-transfer", {
-            "operation": "TRANSFER",
-            "organization_id": ORG_ID,
             "data": {
-                "transfer_id": f"IT-TEST-{int(time.time())}",
                 "from_location_id": location_id_1,
                 "to_location_id": location_id_2,
-                "items": [
-                    {
-                        "product_id": product_id,
-                        "quantity": 2
-                    }
-                ]
+                "product_id": product_id,
+                "quantity": 2
             },
-            "user_context": {"user_id": "test-user", "principal": "test@example.com"}
+            "user_context": {"user_id": "test-user"}
         })
 
         if success:

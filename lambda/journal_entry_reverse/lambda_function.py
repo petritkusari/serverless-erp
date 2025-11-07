@@ -464,6 +464,7 @@ def handle_create_internal(event, context):
 
 def lambda_handler(event, context):
     """Standard format wrapper"""
+    import json, traceback
     try:
         # Debug: Log the incoming event
         print(f"[DEBUG] Incoming event: {json.dumps(event, default=str)}")
@@ -483,7 +484,6 @@ def lambda_handler(event, context):
         result = handle_create_internal(internal_event, context)
 
         if isinstance(result, dict) and 'body' in result:
-            import json
             body = result.get('body')
             if isinstance(body, str):
                 body = json.loads(body)
@@ -498,7 +498,6 @@ def lambda_handler(event, context):
                 }
         return result
     except Exception as e:
-        import json, traceback
         traceback.print_exc()
         return {
             'statusCode': 500,
@@ -508,3 +507,4 @@ def lambda_handler(event, context):
                 'metadata': {'timestamp': iso()}
             })
         }
+
