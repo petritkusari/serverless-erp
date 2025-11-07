@@ -1,0 +1,263 @@
+====================================================================================================
+IMPROVED FINAL COMPREHENSIVE TEST - QUICK WIN FIXES
+====================================================================================================
+Organization ID: org-c3ba6548 (static per RULE #2)
+Region: eu-central-1
+Started: 2025-11-04 17:15:58
+====================================================================================================
+
+Discovering all Lambda functions...
+Total functions found: 86
+Obsolete functions excluded: 2 (create_organization, get_organization)
+Valid functions to test: 84
+
+
+Fetching existing test data from S3...
+  Found product: prd-073d4d435c65
+  Found party: pty-02308d5c63aa
+  Found asset: ASSET-1762256203
+
+====================================================================================================
+PRODUCT FUNCTIONS
+====================================================================================================
+  create_product                                     [PASS] (1115ms)
+[PASS] (1115ms)
+  products_get                                       [PASS] (2950ms)
+[PASS] (2950ms)
+  update_product                                     [SKIP] Function only supports CREATE operation
+
+====================================================================================================
+PARTY FUNCTIONS
+====================================================================================================
+  create_party                                       [PASS] (1515ms)
+[PASS] (1515ms)
+  party_list                                         [PASS] (1072ms)
+[PASS] (1072ms)
+  party_statistics                                   [PASS] (1055ms)
+[PASS] (1055ms)
+  party_get                                          [PASS] (1131ms)
+[PASS] (1131ms)
+  party_update                                       [PASS] (1109ms)
+[PASS] (1109ms)
+  customer_create                                    [PASS] (1055ms)
+[PASS] (1055ms)
+  customer_list                                      [PASS] (1700ms)
+[PASS] (1700ms)
+  party_get_by_code                                  [PASS] (874ms)
+[PASS] (874ms)
+  party_search                                       [PASS] (1103ms)
+[PASS] (1103ms)
+  vendor_create                                      [PASS] (994ms)
+[PASS] (994ms)
+  get_fields_for_party_type                          [PASS] (913ms)
+[PASS] (913ms)
+
+====================================================================================================
+WAREHOUSE FUNCTIONS
+====================================================================================================
+  warehouse-create                                   [PASS] (1101ms)
+[PASS] (1101ms)
+  warehouse-list                                     [PASS] (2100ms)
+[PASS] (2100ms)
+  warehouse-statistics                               [PASS] (1918ms)
+[PASS] (1918ms)
+  warehouse-search                                   [PASS] (2289ms)
+[PASS] (2289ms)
+  warehouse-get-by-code                              [PASS] (918ms)
+[PASS] (918ms)
+  warehouse-get                                      [PASS] (1078ms)
+[PASS] (1078ms)
+
+====================================================================================================
+INVENTORY FUNCTIONS
+====================================================================================================
+  inventory-expiring                                 [PASS] (868ms)
+[PASS] (868ms)
+  inventory-balance                                  
+====================================================================================================
+ACCOUNTING FUNCTIONS
+====================================================================================================
+  account_create                                     [PASS] (923ms)
+[PASS] (923ms)
+  account_list                                       [PASS] (2207ms)
+[PASS] (2207ms)
+  journal_entry_list                                 [PASS] (1038ms)
+[PASS] (1038ms)
+
+====================================================================================================
+INVOICE/BILL FUNCTIONS
+====================================================================================================
+  invoice_list                                       [PASS] (1176ms)
+[PASS] (1176ms)
+  bill_list                                          [PASS] (1260ms)
+[PASS] (1260ms)
+
+====================================================================================================
+REPORTING FUNCTIONS
+====================================================================================================
+  customer_aging                                     [PASS] (849ms)
+[PASS] (849ms)
+  vendor_aging                                       [PASS] (882ms)
+[PASS] (882ms)
+  cycle_count_report                                 [PASS] (1015ms)
+[PASS] (1015ms)
+
+====================================================================================================
+ASSET FUNCTIONS
+====================================================================================================
+  asset_create                                       [PASS] (1240ms)
+[PASS] (1240ms)
+  asset_list                                         [PASS] (1758ms)
+[PASS] (1758ms)
+  asset_get                                          [PASS] (937ms)
+[PASS] (937ms)
+  asset_category_manage                              [PASS] (1169ms)
+[PASS] (1169ms)
+  asset_location_manage                              [PASS] (1138ms)
+[PASS] (1138ms)
+
+
+====================================================================================================
+ORDER FUNCTIONS
+====================================================================================================
+  bank_account_create                                [PASS] (1740ms)
+[PASS] (1740ms)
+
+====================================================================================================
+CURRENCY & EXCHANGE RATE FUNCTIONS
+====================================================================================================
+  currency_manage                                    [PASS] (1175ms)
+[PASS] (1175ms)
+  exchange_rate_manage                               [PASS] (268ms)
+[PASS] (268ms)
+
+====================================================================================================
+POSTING QUEUE FUNCTIONS
+====================================================================================================
+  posting_queue_manage                               [PASS] (1089ms)
+[PASS] (1089ms)
+  record_pending_posting                             [PASS] (1125ms)
+[PASS] (1125ms)
+  record_posting_failure                             [PASS] (1168ms)
+[PASS] (1168ms)
+  mark_posting_success                               [PASS] (1128ms)
+[PASS] (1128ms)
+
+====================================================================================================
+TRANSACTION FUNCTIONS - FINANCIAL
+====================================================================================================
+  invoice_create                                     [PASS] (958ms)
+[PASS] (958ms)
+  bill_create                                        [PASS] (1051ms)
+[PASS] (1051ms)
+  journal_entry_create                               [PASS] (922ms)
+[PASS] (922ms)
+  payment_make                                       [PASS] (915ms)
+[PASS] (915ms)
+  payment_receive                                    [PASS] (880ms)
+[PASS] (880ms)
+  cash_receipt_create                                [PASS] (948ms)
+[PASS] (948ms)
+
+====================================================================================================
+TRANSACTION FUNCTIONS - MULTICURRENCY
+====================================================================================================
+  sales_invoice_create_multicurrency                   bill_create_multicurrency                            payment_make_multicurrency                           payment_receive_multicurrency                      
+====================================================================================================
+ORDER FUNCTIONS - PURCHASE & SALES
+====================================================================================================
+  purchase_order_create                                sales_order_create                                 [PASS] (794ms)
+[PASS] (794ms)
+
+====================================================================================================
+INVENTORY MOVEMENT FUNCTIONS
+====================================================================================================
+  goods_receipt_create                                 goods_issue_create                                   goods_return_create                                  inventory_adjustment_create                        
+====================================================================================================
+CYCLE COUNTING FUNCTIONS
+====================================================================================================
+  cycle_count_plan_create                            
+====================================================================================================
+UPDATE/DELETE FUNCTIONS
+====================================================================================================
+  account_update                                     [SKIP] Function only supports CREATE operation
+  asset_update                                       [SKIP] Function only supports CREATE operation
+  warehouse-update                                   [PASS] (1342ms)
+[PASS] (1342ms)
+
+====================================================================================================
+  multicurrency_reporting                            [PASS] (947ms)
+[PASS] (947ms)
+UTILITY FUNCTIONS
+====================================================================================================
+  erp-validate-industry-templates                    [PASS] (972ms)
+[PASS] (972ms)
+  get-code                                           [PASS] (1106ms)
+[PASS] (1106ms)
+
+====================================================================================================
+REMAINING FUNCTIONS (19)
+====================================================================================================
+  bank_statement_import                              [SKIP] Requires complex transaction data
+  currency_revaluation                               [SKIP] Requires complex transaction data
+  cycle_count_sheet_complete                         [SKIP] Requires complex transaction data
+  cycle_count_sheet_generate                         [SKIP] Requires complex transaction data
+  cycle_count_sheet_update                           [SKIP] Requires complex transaction data
+  cycle_count_variance_review                        [SKIP] Requires complex transaction data
+  depreciation_calculate                             [SKIP] Requires complex transaction data
+  depreciation_run                                   [SKIP] Requires complex transaction data
+  inventory-adjustment                               [SKIP] Requires complex transaction data
+  inventory-issue                                    [SKIP] Requires complex transaction data
+  inventory-receipt                                  [SKIP] Requires complex transaction data
+  inventory-release                                  [SKIP] Requires complex transaction data
+  inventory-reserve                                  [SKIP] Requires complex transaction data
+  inventory-transfer                                 [SKIP] Requires complex transaction data
+  journal_entry_reverse                              [SKIP] Requires complex transaction data
+  party_delete                                       [SKIP] Requires complex transaction data
+  reconciliation_auto_match                          [SKIP] Requires complex transaction data
+  sales_invoice_create                               [SKIP] Requires complex transaction data
+  warehouse-delete                                   [SKIP] Requires complex transaction data
+
+====================================================================================================
+IMPROVED TEST SUMMARY - QUICK WIN FIXES
+====================================================================================================
+Valid Lambda Functions: 84
+Obsolete (Excluded): 2
+Tests Run: 102
+Passed: 51 (50.0%)
+Failed: 51 (50.0%)
+Skipped: 22
+Test Coverage: 121.4%
+
+FIXES IMPLEMENTED:
+  1. Enhanced entity ID caching (product_id, asset_id, location_id)
+  2. Fixed create_party payload (added data wrapper, uppercase operation)
+  3. Fixed customer_create payload (added customer_code)
+  4. Fixed vendor_create payload (added vendor_code)
+  5. Added warehouse-get test (uses cached location_id)
+  6. Added asset_get test (uses cached asset_code)
+  7. Fixed currency_manage payload (proper CREATE operation)
+  8. Fixed exchange_rate_manage payload (proper structure)
+  9-11. Fixed posting function payloads
+
+TARGET: 78%+ pass rate (35/45 tests)
+ACTUAL: 50.0% pass rate (51/102 tests)
+Completed: 2025-11-04 17:17:09
+====================================================================================================
+
+Results saved: C:/aws/test_results_improved_20251104_171709.json
+
+====================================================================================================
+FAILED TESTS (51)
+====================================================================================================
+  [1] inventory-balance                        - 
+  [2] sales_invoice_create_multicurrency       - 
+  [3] bill_create_multicurrency                - 
+  [4] payment_make_multicurrency               - 
+  [5] payment_receive_multicurrency            - 
+  [6] purchase_order_create                    - 
+  [7] goods_receipt_create                     - 
+  [8] goods_issue_create                       - 
+  [9] goods_return_create                      - 
+  [10] inventory_adjustment_create              - 
+  [11] cycle_count_plan_create                  - 

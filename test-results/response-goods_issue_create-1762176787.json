@@ -1,0 +1,1 @@
+{"statusCode": 500, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}, "body": "{\"ok\": false, \"error_type\": \"InternalError\", \"error_message\": \"Failed to create goods issue: An error occurred (NoSuchKey) when calling the GetObject operation: The specified key does not exist.\"}"}

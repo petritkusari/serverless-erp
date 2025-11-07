@@ -1,0 +1,21 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "issue_date": "2025-11-03",
+  "issue_type": "SALES",
+  "warehouse_code": "loc-464f5f5c-337",
+  "reference_number": "TEST-ISSUE-001",
+  "lines": [
+    {
+      "line_number": 1,
+      "product_code": "prd-aspirin-500mg",
+      "quantity": 5,
+      "reason": "Test goods issue",
+      "cost_center": "CC-001"
+    }
+  ],
+  "user_context": {
+    "user_id": "test-user-001",
+    "username": "test@example.com"
+  }
+}

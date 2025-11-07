@@ -1,0 +1,18 @@
+{
+  "organization_id": "org-c3ba6548",
+  "vendor_code": "VEND-001",
+  "bill_date": "2025-10-25",
+  "vendor_invoice_number": "VENDOR-INV-DISC-001",
+  "lines": [
+    {
+      "line_number": 1,
+      "item_code": "OFFICE-001",
+      "description": "Office Supplies - Test Early Payment Discount",
+      "quantity": 100,
+      "unit_price": 10.00,
+      "expense_account_code": "6200"
+    }
+  ],
+  "tax_rate": 0.0,
+  "user_id": "usr-002"
+}

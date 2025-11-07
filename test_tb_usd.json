@@ -1,0 +1,1 @@
+{"statusCode": 200, "body": "{\"report_type\": \"Trial Balance\", \"organization_id\": \"ORG001\", \"as_of_date\": \"2025-10-30\", \"report_currency\": \"USD\", \"accounts\": [], \"total_debits\": 0, \"total_credits\": 0}"}

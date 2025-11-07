@@ -1,0 +1,367 @@
+"""
+Asset Location Management Lambda Function
+Manages physical locations where assets are stored/located
+"""
+
+import json
+import boto3
+import os
+from datetime import datetime
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+    return resp.get('ETag', '').strip('"')
+
+def _list_s3_objects(prefix):
+    """List objects in S3 with pagination"""
+    objects = []
+    paginator = s3.get_paginator('list_objects_v2')
+
+    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+        if 'Contents' in page:
+            objects.extend(page['Contents'])
+
+    return objects
+
+def create_location(event):
+    """Create a new asset location"""
+
+    # Validate required fields
+    required = ['organization_id', 'location_code', 'location_name']
+    missing = [f for f in required if f not in event]
+    if missing:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': f'Missing required fields: {", ".join(missing)}'})
+        }
+
+    org_id = event['organization_id']
+    location_code = event['location_code'].upper()
+
+    # Check if location already exists
+    key = f"master-data/asset-locations/{org_id}/{location_code}.json"
+    existing = _get_json(key)
+
+    if existing:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': f'Asset location {location_code} already exists'})
+        }
+
+    # Create location record
+    location = {
+        'location_code': location_code,
+        'location_name': event['location_name'],
+        'organization_id': org_id,
+        'description': event.get('description', ''),
+
+        'location_type': event.get('location_type', 'OFFICE'),  # OFFICE, WAREHOUSE, FACTORY, STORE, DATA_CENTER, etc.
+
+        'parent_location': event.get('parent_location'),  # For hierarchical locations
+
+        'address': {
+            'street': event.get('street', ''),
+            'city': event.get('city', ''),
+            'state': event.get('state', ''),
+            'postal_code': event.get('postal_code', ''),
+            'country': event.get('country', '')
+        },
+
+        'physical_details': {
+            'building': event.get('building', ''),
+            'floor': event.get('floor', ''),
+            'room': event.get('room', ''),
+            'area_sqft': event.get('area_sqft', 0.0)
+        },
+
+        'contact_info': {
+            'responsible_person': event.get('responsible_person', ''),
+            'phone': event.get('phone', ''),
+            'email': event.get('email', '')
+        },
+
+        'cost_center': event.get('cost_center'),
+        'department': event.get('department'),
+
+        'is_active': event.get('is_active', True),
+
+        'custom_fields': event.get('custom_fields', {}),
+
+        'metadata': {
+            'created_by': event.get('user_id', 'system'),
+            'created_at': _iso(),
+            'updated_at': _iso(),
+            'version': 1
+        }
+    }
+
+    # Save to S3
+    _put_json(key, location)
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': f'Asset location {location_code} created successfully',
+            'location': location,
+            's3_key': key
+        })
+    }
+
+def update_location(event):
+    """Update an existing asset location"""
+
+    if 'organization_id' not in event or 'location_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id and location_code are required'})
+        }
+
+    org_id = event['organization_id']
+    location_code = event['location_code'].upper()
+    key = f"master-data/asset-locations/{org_id}/{location_code}.json"
+
+    # Get existing location
+    location = _get_json(key)
+    if not location:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Asset location {location_code} not found'})
+        }
+
+    # Update fields
+    updatable_fields = [
+        'location_name', 'description', 'location_type', 'parent_location',
+        'cost_center', 'department', 'is_active', 'custom_fields'
+    ]
+
+    for field in updatable_fields:
+        if field in event:
+            location[field] = event[field]
+
+    # Update address if provided
+    if 'address' in event:
+        location['address'].update(event['address'])
+
+    # Update physical details if provided
+    if 'physical_details' in event:
+        location['physical_details'].update(event['physical_details'])
+
+    # Update contact info if provided
+    if 'contact_info' in event:
+        location['contact_info'].update(event['contact_info'])
+
+    # Update metadata
+    location['metadata']['updated_by'] = event.get('user_id', 'system')
+    location['metadata']['updated_at'] = _iso()
+    location['metadata']['version'] += 1
+
+    # Save updated location
+    _put_json(key, location)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': f'Asset location {location_code} updated successfully',
+            'location': location
+        })
+    }
+
+def get_location(event):
+    """Get a specific asset location"""
+
+    if 'organization_id' not in event or 'location_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id and location_code are required'})
+        }
+
+    org_id = event['organization_id']
+    location_code = event['location_code'].upper()
+    key = f"master-data/asset-locations/{org_id}/{location_code}.json"
+
+    location = _get_json(key)
+    if not location:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Asset location {location_code} not found'})
+        }
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({'location': location})
+    }
+
+def list_locations(event):
+    """List all asset locations for an organization"""
+
+    if 'organization_id' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id is required'})
+        }
+
+    org_id = event['organization_id']
+    prefix = f"master-data/asset-locations/{org_id}/"
+
+    try:
+        objects = _list_s3_objects(prefix)
+
+        locations = []
+        for obj in objects:
+            if obj['Key'].endswith('.json'):
+                location = _get_json(obj['Key'])
+
+                # Filter by status if requested
+                status_filter = event.get('status')
+                if status_filter == 'active' and not location.get('is_active', True):
+                    continue
+                if status_filter == 'inactive' and location.get('is_active', True):
+                    continue
+
+                # Filter by location type if requested
+                location_type_filter = event.get('location_type')
+                if location_type_filter and location.get('location_type') != location_type_filter:
+                    continue
+
+                locations.append(location)
+
+        # Sort by location code
+        locations.sort(key=lambda x: x['location_code'])
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'count': len(locations),
+                'locations': locations
+            })
+        }
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': str(e)})
+        }
+
+def delete_location(event):
+    """Delete (deactivate) an asset location"""
+
+    if 'organization_id' not in event or 'location_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id and location_code are required'})
+        }
+
+    org_id = event['organization_id']
+    location_code = event['location_code'].upper()
+    key = f"master-data/asset-locations/{org_id}/{location_code}.json"
+
+    # Get existing location
+    location = _get_json(key)
+    if not location:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Asset location {location_code} not found'})
+        }
+
+    # Check if location is in use
+    # TODO: Add check for existing assets at this location
+
+    # Deactivate instead of delete
+    location['is_active'] = False
+    location['metadata']['updated_by'] = event.get('user_id', 'system')
+    location['metadata']['updated_at'] = _iso()
+    location['metadata']['version'] += 1
+
+    _put_json(key, location)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': f'Asset location {location_code} deactivated successfully',
+            'location': location
+        })
+    }
+
+def lambda_handler(event, context):
+    """
+    Asset Location Management Lambda Handler
+
+    Operations:
+    - CREATE: Create new asset location
+    - UPDATE: Update existing location
+    - GET: Get specific location
+    - LIST: List all locations
+    - DELETE: Deactivate location
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if 'body' in event:
+                payload = json.loads(event['body'])
+            else:
+                payload = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid input format'})
+            }
+
+        operation = payload.get('operation', 'GET')
+
+        if operation == 'CREATE':
+            return create_location(payload)
+        elif operation == 'UPDATE':
+            return update_location(payload)
+        elif operation == 'GET':
+            return get_location(payload)
+        elif operation == 'LIST':
+            return list_locations(payload)
+        elif operation == 'DELETE':
+            return delete_location(payload)
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Unknown operation: {operation}'})
+            }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }

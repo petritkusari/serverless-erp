@@ -1,0 +1,13 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "states:StartExecution",
+        "states:DescribeExecution"
+      ],
+      "Resource": "arn:aws:states:eu-central-1:838559287915:stateMachine:erp-gl-posting-workflow"
+    }
+  ]
+}

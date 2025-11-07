@@ -1,0 +1,1 @@
+{"statusCode": 200, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}, "body": "{\"ok\": true, \"adjustment\": {\"adjustment_id\": \"adj-fd84e36f8855\", \"adjustment_number\": \"ADJ-2025-D696F3\", \"status\": \"no_variance\", \"message\": \"No variances detected - no adjustment created\"}}"}

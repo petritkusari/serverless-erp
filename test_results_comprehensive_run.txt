@@ -1,0 +1,26 @@
+================================================================================
+COMPREHENSIVE TEST SUITE - ALL LAMBDA FUNCTIONS
+================================================================================
+Organization ID: org-c3ba6548
+Region: eu-central-1
+Started: 2025-11-06 11:59:11
+================================================================================
+
+[11:59:11] Fetching existing test data from S3...
+[11:59:12]   Found product: prd-03fb06974dda
+[11:59:12]   Found party: pty-02308d5c63aa
+[11:59:12]   Found account: 1000
+[11:59:12]   Found asset: ASSET-1762256203
+
+================================================================================
+PRODUCT FUNCTIONS
+================================================================================
+[11:59:12]   Testing create_product...
+Traceback (most recent call last):
+  File "C:\aws\test_all_functions_comprehensive.py", line 1304, in <module>
+    run_tests()
+  File "C:\aws\test_all_functions_comprehensive.py", line 230, in run_tests
+    result = test_function("create_product", {
+  File "C:\aws\test_all_functions_comprehensive.py", line 82, in test_function
+    error_msg = body.get('error', {}).get('message', 'Unknown error')
+AttributeError: 'str' object has no attribute 'get'

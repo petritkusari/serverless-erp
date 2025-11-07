@@ -1,0 +1,32 @@
+[
+  {
+    "account_code": "7200",
+    "account_name": "Bank Service Charges",
+    "account_type": "Expense",
+    "description": "Monthly bank fees, account maintenance charges"
+  },
+  {
+    "account_code": "7210",
+    "account_name": "Wire Transfer Fees",
+    "account_type": "Expense",
+    "description": "Wire transfer fees, ACH fees, payment processing fees"
+  },
+  {
+    "account_code": "7220",
+    "account_name": "NSF Fees",
+    "account_type": "Expense",
+    "description": "Non-sufficient funds fees, bounced check fees"
+  },
+  {
+    "account_code": "4200",
+    "account_name": "Interest Income",
+    "account_type": "Revenue",
+    "description": "Bank interest earned on account balances"
+  },
+  {
+    "account_code": "1050",
+    "account_name": "Undeposited Funds",
+    "account_type": "Asset",
+    "description": "Cash received but not yet deposited to bank"
+  }
+]

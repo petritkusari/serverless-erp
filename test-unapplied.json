@@ -1,0 +1,18 @@
+{
+  "operation": "CREATE",
+  "payment_type": "UNAPPLIED",
+  "organization_id": "org-c3ba6548",
+  "vendor_code": "VEND-001",
+  "payment_amount": 3000.00,
+  "payment_date": "2025-10-29",
+  "payment_method": "CHECK",
+  "pay_account_code": "1000",
+  "reference_number": "CHK-3001",
+  "currency": "USD",
+  "notes": "Payment on account - will allocate to bills later",
+  "auto_post": true,
+  "user_context": {
+    "user_id": "usr-002",
+    "username": "ap_clerk"
+  }
+}

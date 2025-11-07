@@ -1,0 +1,302 @@
+import json, os, uuid, datetime, boto3
+from s3_paths import get_account_path
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+STATUS_ACTIVE = "active"
+STATUS_INACTIVE = "inactive"
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + "Z"
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def validate_vendor_code(vendor_code):
+    """Validate vendor code format"""
+    if not vendor_code:
+        return False, "Vendor code is required"
+
+    if len(vendor_code) > 20:
+        return False, "Vendor code must be 20 characters or less"
+
+    if not all(c.isalnum() or c in ('-', '_') for c in vendor_code):
+        return False, "Vendor code must contain only letters, numbers, hyphens, and underscores"
+
+    return True, None
+
+def check_vendor_exists(org_id, vendor_code):
+    """Check if vendor already exists"""
+    vendor_key = f"master-data/vendors/{org_id}/{vendor_code}.json"
+    existing = _get_json(vendor_key)
+    return existing is not None
+
+def validate_ap_account(org_id, account_code):
+    """Validate that AP account exists and is a Liability account"""
+    if not account_code:
+        return True, None
+
+    account_key = f"master-data/accounts/{org_id}/{account_code}.json"
+    account = _get_json(account_key)
+
+    if not account:
+        return False, f"AP account {account_code} not found"
+
+    if account.get("account_type") != "Liability":
+        return False, f"AP account {account_code} must be a Liability account"
+
+    if not account.get("is_active", True):
+        return False, f"AP account {account_code} is not active"
+
+    return True, None
+
+def create_vendor_record(org_id, vendor_data, user_id):
+    """Create vendor master record"""
+    vendor_id = f"vend-{str(uuid.uuid4())[:12]}"
+    vendor_code = vendor_data["vendor_code"]
+
+    vendor_record = {
+        "vendor_id": vendor_id,
+        "organization_id": org_id,
+        "vendor_code": vendor_code,
+        "vendor_name": vendor_data["vendor_name"],
+        "vendor_type": vendor_data.get("vendor_type", "Supplier"),
+
+        "contact_info": {
+            "email": vendor_data.get("email", ""),
+            "phone": vendor_data.get("phone", ""),
+            "website": vendor_data.get("website", "")
+        },
+
+        "address": vendor_data.get("address", {}),
+
+        "payment_terms": {
+            "term_type": vendor_data.get("payment_terms", "Net30"),
+            "days": vendor_data.get("payment_days", 30),
+            "discount_percent": vendor_data.get("discount_percent", 0.0),
+            "discount_days": vendor_data.get("discount_days", 0)
+        },
+
+        "currency_code": vendor_data.get("currency_code", "USD"),
+
+        "ap_account": {
+            "account_code": vendor_data.get("ap_account_code", "2100"),
+            "account_name": vendor_data.get("ap_account_name", "Accounts Payable")
+        },
+
+        "balance": {
+            "total_outstanding": 0.0,
+            "current": 0.0,
+            "days_1_30": 0.0,
+            "days_31_60": 0.0,
+            "days_61_90": 0.0,
+            "days_over_90": 0.0,
+            "last_updated": _iso()
+        },
+
+        "status": vendor_data.get("status", STATUS_ACTIVE),
+
+        "tax_info": {
+            "tax_id": vendor_data.get("tax_id", ""),
+            "w9_on_file": vendor_data.get("w9_on_file", False)
+        },
+
+        "bank_account": {
+            "bank_name": vendor_data.get("bank_name", ""),
+            "account_number": vendor_data.get("account_number", ""),
+            "routing_number": vendor_data.get("routing_number", ""),
+            "swift_code": vendor_data.get("swift_code", "")
+        },
+
+        "metadata": {
+            "created_by": user_id,
+            "created_at": _iso(),
+            "updated_at": _iso(),
+            "version": 1
+        },
+
+        "custom_fields": vendor_data.get("custom_fields", {})
+    }
+
+    return vendor_record
+
+def create_indexes(org_id, vendor_id, vendor_code, status):
+    """Create index files for fast lookups"""
+    status_index_key = f"indexes/vendors-by-status/{org_id}/{status}/{vendor_code}.json"
+    _put_json(status_index_key, {
+        "vendor_id": vendor_id,
+        "vendor_code": vendor_code
+    })
+
+def create_audit_log(org_id, vendor_id, vendor_code, vendor_name, user_id):
+    """Create audit log entry"""
+    yyyy, mm, dd = _iso()[:10].split('-')
+
+    audit_data = {
+        "event_type": "VendorCreated",
+        "timestamp": _iso(),
+        "organization_id": org_id,
+        "vendor_id": vendor_id,
+        "vendor_code": vendor_code,
+        "vendor_name": vendor_name,
+        "user_id": user_id,
+        "event_id": str(uuid.uuid4())[:8]
+    }
+
+    audit_key = f"audit-logs/{yyyy}/{mm}/{dd}/VendorCreated/{org_id}/{audit_data['event_id']}.json"
+    _put_json(audit_key, audit_data)
+
+def lambda_handler(event, context):
+    """
+    Create a new vendor
+
+    Expected input:
+    {
+        "organization_id": "org-c3ba6548",
+        "vendor_code": "VEND-001",
+        "vendor_name": "Office Supplies Inc",
+        "vendor_type": "Supplier",
+        "email": "accounts@officesupplies.com",
+        "phone": "+1-555-0200",
+        "address": {
+            "street": "789 Supplier Ave",
+            "city": "Chicago",
+            "state": "IL",
+            "postal_code": "60601",
+            "country": "US"
+        },
+        "payment_terms": "Net30",
+        "payment_days": 30,
+        "currency_code": "USD",
+        "ap_account_code": "2100",
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        required = ["organization_id", "vendor_code", "vendor_name"]
+        missing = [f for f in required if f not in payload]
+        if missing:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": f"Missing required fields: {', '.join(missing)}"})
+            }
+
+        org_id = payload["organization_id"]
+        vendor_code = payload["vendor_code"]
+        user_id = payload.get("user_id", "system")
+
+        # Validate vendor code format
+        valid, error = validate_vendor_code(vendor_code)
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Check if vendor already exists
+        if check_vendor_exists(org_id, vendor_code):
+            return {
+                "statusCode": 409,
+                "body": json.dumps({"error": f"Vendor {vendor_code} already exists"})
+            }
+
+        # Validate AP account if provided
+        ap_account_code = payload.get("ap_account_code")
+        if ap_account_code:
+            valid, error = validate_ap_account(org_id, ap_account_code)
+            if not valid:
+                return {
+                    "statusCode": 400,
+                    "body": json.dumps({"error": error})
+                }
+
+        # Create vendor record
+        vendor_record = create_vendor_record(org_id, payload, user_id)
+
+        # Write to S3
+        vendor_key = f"master-data/vendors/{org_id}/{vendor_code}.json"
+        _put_json(vendor_key, vendor_record)
+
+        # Create indexes
+        create_indexes(org_id, vendor_record["vendor_id"], vendor_code, vendor_record["status"])
+
+        # Create audit log
+        create_audit_log(org_id, vendor_record["vendor_id"], vendor_code,
+                        vendor_record["vendor_name"], user_id)
+
+        # Success response
+        return {
+            "statusCode": 201,
+            "body": json.dumps({
+                "message": "Vendor created successfully",
+                "vendor_id": vendor_record["vendor_id"],
+                "vendor_code": vendor_code,
+                "vendor_name": vendor_record["vendor_name"],
+                "status": vendor_record["status"],
+                "s3_key": vendor_key
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

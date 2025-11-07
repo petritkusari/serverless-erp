@@ -1,0 +1,31 @@
+{
+  "organization_id": "org-test-001",
+  "document_id": "mc-inv-test-001",
+  "document_number": "MC-INV-2025-001",
+  "document_type": "MULTI_CURRENCY_INVOICE",
+  "journal_entry_payload": {
+    "organization_id": "ORG001",
+    "entry_date": "2025-11-02",
+    "posting_date": "2025-11-02",
+    "period": "2025-11",
+    "source_type": "MULTI_CURRENCY_INVOICE",
+    "reference": "MC-INV-2025-001",
+    "description": "Test multi-currency invoice posting - USD invoice",
+    "currency": "USD",
+    "lines": [
+      {
+        "account_code": "1200",
+        "debit": 1000.00,
+        "credit": 0,
+        "description": "Accounts Receivable (USD)"
+      },
+      {
+        "account_code": "4000",
+        "debit": 0,
+        "credit": 1000.00,
+        "description": "Sales Revenue (USD)"
+      }
+    ],
+    "user_id": "user-test-001"
+  }
+}

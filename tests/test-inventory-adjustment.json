@@ -1,0 +1,20 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "adjustment_date": "2025-11-03",
+  "adjustment_reason": "CYCLE_COUNT",
+  "reference_number": "ADJ-TEST-001",
+  "lines": [
+    {
+      "line_number": 1,
+      "location_id": "loc-464f5f5c-337",
+      "product_id": "prd-aspirin-500mg",
+      "quantity_adjustment": -3,
+      "notes": "Cycle count adjustment test"
+    }
+  ],
+  "user_context": {
+    "user_id": "test-user-001",
+    "username": "test@example.com"
+  }
+}

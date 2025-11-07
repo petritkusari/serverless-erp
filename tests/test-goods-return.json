@@ -1,0 +1,22 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "return_date": "2025-11-03",
+  "original_gi_id": "gi-test-001",
+  "return_reason": "DAMAGED",
+  "lines": [
+    {
+      "line_number": 1,
+      "gi_line_number": 1,
+      "location_id": "loc-464f5f5c-337",
+      "product_id": "prd-aspirin-500mg",
+      "quantity_returned": 2,
+      "unit_cost": 2.50,
+      "notes": "Damaged units returned"
+    }
+  ],
+  "user_context": {
+    "user_id": "test-user-001",
+    "username": "test@example.com"
+  }
+}

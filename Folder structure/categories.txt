@@ -1,0 +1,11 @@
+=== S3 BUCKET CATEGORY BREAKDOWN ===
+
+     91 indexes
+     51 audit-logs
+     40 inventory
+     23 master-data
+     17 org-c3ba6548
+      6 sequences
+      5 industry-templates
+      3 system-config
+      2 organization-config

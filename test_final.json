@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"error\": \"InsufficientStockError\", \"message\": \"No inventory found for product prd-073d4d435c65 at location loc-464f5f5c-337\"}", "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}}

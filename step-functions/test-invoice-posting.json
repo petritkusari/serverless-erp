@@ -1,0 +1,43 @@
+{
+  "organization_id": "ORG001",
+  "document_type": "SALES_INVOICE",
+  "document_id": "inv-test-001",
+  "document_number": "INV-2025-TEST-001",
+  "workflow_execution_arn": "test-execution",
+  "state_machine_arn": "arn:aws:states:eu-central-1:838559287915:stateMachine:InvoicePostingWorkflow",
+  "journal_entry_payload": {
+    "organization_id": "ORG001",
+    "entry_date": "2025-11-01",
+    "posting_date": "2025-11-01",
+    "period": "2025-11",
+    "source_type": "SALES_INVOICE",
+    "source_id": "inv-test-001",
+    "reference": "INV-2025-TEST-001",
+    "description": "Test invoice posting via Step Functions",
+    "currency": "EUR",
+    "lines": [
+      {
+        "line_number": 1,
+        "account_id": "1200",
+        "account_code": "1200",
+        "account_name": "Accounts Receivable",
+        "debit": 1000.00,
+        "credit": 0.00,
+        "description": "AR - Test invoice",
+        "currency": "EUR"
+      },
+      {
+        "line_number": 2,
+        "account_id": "4000",
+        "account_code": "4000",
+        "account_name": "Sales Revenue",
+        "debit": 0.00,
+        "credit": 1000.00,
+        "description": "Revenue - Test invoice",
+        "currency": "EUR"
+      }
+    ],
+    "status": "draft",
+    "user_id": "test-user"
+  }
+}

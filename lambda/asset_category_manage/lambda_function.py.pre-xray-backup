@@ -1,0 +1,548 @@
+"""
+Asset Category Management Lambda Function
+Manages asset categories and subcategories with depreciation defaults
+"""
+
+import json
+import boto3
+import os
+from datetime import datetime
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+    return resp.get('ETag', '').strip('"')
+
+def _list_s3_objects(prefix):
+    """List objects in S3 with pagination"""
+    objects = []
+    paginator = s3.get_paginator('list_objects_v2')
+
+    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+        if 'Contents' in page:
+            objects.extend(page['Contents'])
+
+    return objects
+
+def create_category(event):
+    """Create a new asset category"""
+
+    # Validate required fields
+    required = ['organization_id', 'category_code', 'category_name']
+    missing = [f for f in required if f not in event]
+    if missing:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': f'Missing required fields: {", ".join(missing)}'})
+        }
+
+    org_id = event['organization_id']
+    category_code = event['category_code'].upper()
+
+    # Check if category already exists
+    key = f"master-data/asset-categories/{org_id}/{category_code}.json"
+    existing = _get_json(key)
+
+    if existing:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': f'Asset category {category_code} already exists'})
+        }
+
+    # Create category record
+    category = {
+        'category_code': category_code,
+        'category_name': event['category_name'],
+        'organization_id': org_id,
+        'description': event.get('description', ''),
+        'parent_category': event.get('parent_category'),
+        'asset_type': event.get('asset_type', 'TANGIBLE'),  # TANGIBLE, INTANGIBLE, LEASE_ROU
+
+        # Depreciation defaults
+        'depreciation_defaults': {
+            'useful_life_years': event.get('useful_life_years', 5),
+            'salvage_value_percent': event.get('salvage_value_percent', 0.0),
+            'depreciation_method': event.get('depreciation_method', 'STRAIGHT_LINE'),
+            'convention': event.get('convention', 'HALF_MONTH')
+        },
+
+        # GL Account defaults
+        'gl_accounts': {
+            'asset_account': event.get('asset_account', '1600'),
+            'accumulated_depreciation_account': event.get('accumulated_depreciation_account', '1650'),
+            'depreciation_expense_account': event.get('depreciation_expense_account', '6500'),
+            'gain_account': event.get('gain_account', '7100'),
+            'loss_account': event.get('loss_account', '7200')
+        },
+
+        'is_active': event.get('is_active', True),
+
+        'custom_fields': event.get('custom_fields', {}),
+
+        'metadata': {
+            'created_by': event.get('user_id', 'system'),
+            'created_at': _iso(),
+            'updated_at': _iso(),
+            'version': 1
+        }
+    }
+
+    # Save to S3
+    _put_json(key, category)
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': f'Asset category {category_code} created successfully',
+            'category': category,
+            's3_key': key
+        })
+    }
+
+def update_category(event):
+    """Update an existing asset category"""
+
+    if 'organization_id' not in event or 'category_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id and category_code are required'})
+        }
+
+    org_id = event['organization_id']
+    category_code = event['category_code'].upper()
+    key = f"master-data/asset-categories/{org_id}/{category_code}.json"
+
+    # Get existing category
+    category = _get_json(key)
+    if not category:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Asset category {category_code} not found'})
+        }
+
+    # Update fields
+    updatable_fields = [
+        'category_name', 'description', 'parent_category', 'asset_type',
+        'is_active', 'custom_fields'
+    ]
+
+    for field in updatable_fields:
+        if field in event:
+            category[field] = event[field]
+
+    # Update depreciation defaults if provided
+    if 'depreciation_defaults' in event:
+        category['depreciation_defaults'].update(event['depreciation_defaults'])
+
+    # Update GL accounts if provided
+    if 'gl_accounts' in event:
+        category['gl_accounts'].update(event['gl_accounts'])
+
+    # Update metadata
+    category['metadata']['updated_by'] = event.get('user_id', 'system')
+    category['metadata']['updated_at'] = _iso()
+    category['metadata']['version'] += 1
+
+    # Save updated category
+    _put_json(key, category)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': f'Asset category {category_code} updated successfully',
+            'category': category
+        })
+    }
+
+def get_category(event):
+    """Get a specific asset category"""
+
+    if 'organization_id' not in event or 'category_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id and category_code are required'})
+        }
+
+    org_id = event['organization_id']
+    category_code = event['category_code'].upper()
+    key = f"master-data/asset-categories/{org_id}/{category_code}.json"
+
+    category = _get_json(key)
+    if not category:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Asset category {category_code} not found'})
+        }
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({'category': category})
+    }
+
+def list_categories(event):
+    """List all asset categories for an organization"""
+
+    if 'organization_id' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id is required'})
+        }
+
+    org_id = event['organization_id']
+    prefix = f"master-data/asset-categories/{org_id}/"
+
+    try:
+        objects = _list_s3_objects(prefix)
+
+        categories = []
+        for obj in objects:
+            if obj['Key'].endswith('.json'):
+                category = _get_json(obj['Key'])
+
+                # Filter by status if requested
+                status_filter = event.get('status')
+                if status_filter == 'active' and not category.get('is_active', True):
+                    continue
+                if status_filter == 'inactive' and category.get('is_active', True):
+                    continue
+
+                # Filter by asset type if requested
+                asset_type_filter = event.get('asset_type')
+                if asset_type_filter and category.get('asset_type') != asset_type_filter:
+                    continue
+
+                categories.append(category)
+
+        # Sort by category code
+        categories.sort(key=lambda x: x['category_code'])
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'count': len(categories),
+                'categories': categories
+            })
+        }
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': str(e)})
+        }
+
+def delete_category(event):
+    """Delete (deactivate) an asset category"""
+
+    if 'organization_id' not in event or 'category_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id and category_code are required'})
+        }
+
+    org_id = event['organization_id']
+    category_code = event['category_code'].upper()
+    key = f"master-data/asset-categories/{org_id}/{category_code}.json"
+
+    # Get existing category
+    category = _get_json(key)
+    if not category:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Asset category {category_code} not found'})
+        }
+
+    # Check if category is in use
+    # TODO: Add check for existing assets using this category
+
+    # Deactivate instead of delete
+    category['is_active'] = False
+    category['metadata']['updated_by'] = event.get('user_id', 'system')
+    category['metadata']['updated_at'] = _iso()
+    category['metadata']['version'] += 1
+
+    _put_json(key, category)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': f'Asset category {category_code} deactivated successfully',
+            'category': category
+        })
+    }
+
+def initialize_standard_categories(event):
+    """Initialize standard asset categories"""
+
+    if 'organization_id' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'organization_id is required'})
+        }
+
+    org_id = event['organization_id']
+
+    # Standard asset categories
+    standard_categories = [
+        {
+            'category_code': 'COMPUTER_EQUIP',
+            'category_name': 'Computer Equipment',
+            'description': 'Computers, servers, network equipment',
+            'asset_type': 'TANGIBLE',
+            'useful_life_years': 3,
+            'depreciation_method': 'STRAIGHT_LINE',
+            'asset_account': '1600',
+            'accumulated_depreciation_account': '1650',
+            'depreciation_expense_account': '6500'
+        },
+        {
+            'category_code': 'FURNITURE',
+            'category_name': 'Furniture & Fixtures',
+            'description': 'Office furniture, fixtures, and equipment',
+            'asset_type': 'TANGIBLE',
+            'useful_life_years': 7,
+            'depreciation_method': 'STRAIGHT_LINE',
+            'asset_account': '1610',
+            'accumulated_depreciation_account': '1660',
+            'depreciation_expense_account': '6500'
+        },
+        {
+            'category_code': 'VEHICLES',
+            'category_name': 'Vehicles',
+            'description': 'Cars, trucks, and other vehicles',
+            'asset_type': 'TANGIBLE',
+            'useful_life_years': 5,
+            'depreciation_method': 'DECLINING_BALANCE_200',
+            'asset_account': '1620',
+            'accumulated_depreciation_account': '1670',
+            'depreciation_expense_account': '6500'
+        },
+        {
+            'category_code': 'BUILDINGS',
+            'category_name': 'Buildings',
+            'description': 'Commercial and office buildings',
+            'asset_type': 'TANGIBLE',
+            'useful_life_years': 39,
+            'depreciation_method': 'STRAIGHT_LINE',
+            'asset_account': '1630',
+            'accumulated_depreciation_account': '1680',
+            'depreciation_expense_account': '6500'
+        },
+        {
+            'category_code': 'LAND',
+            'category_name': 'Land',
+            'description': 'Land (not depreciable)',
+            'asset_type': 'TANGIBLE',
+            'useful_life_years': 0,
+            'depreciation_method': 'NONE',
+            'asset_account': '1640',
+            'accumulated_depreciation_account': '1640',
+            'depreciation_expense_account': '6500'
+        },
+        {
+            'category_code': 'LEASEHOLD_IMP',
+            'category_name': 'Leasehold Improvements',
+            'description': 'Improvements to leased property',
+            'asset_type': 'TANGIBLE',
+            'useful_life_years': 15,
+            'depreciation_method': 'STRAIGHT_LINE',
+            'asset_account': '1650',
+            'accumulated_depreciation_account': '1690',
+            'depreciation_expense_account': '6500'
+        },
+        {
+            'category_code': 'SOFTWARE',
+            'category_name': 'Software & Licenses',
+            'description': 'Computer software and licenses',
+            'asset_type': 'INTANGIBLE',
+            'useful_life_years': 3,
+            'depreciation_method': 'STRAIGHT_LINE',
+            'asset_account': '1700',
+            'accumulated_depreciation_account': '1750',
+            'depreciation_expense_account': '6510'
+        },
+        {
+            'category_code': 'PATENTS',
+            'category_name': 'Patents & Trademarks',
+            'description': 'Patents, trademarks, and intellectual property',
+            'asset_type': 'INTANGIBLE',
+            'useful_life_years': 15,
+            'depreciation_method': 'STRAIGHT_LINE',
+            'asset_account': '1710',
+            'accumulated_depreciation_account': '1750',
+            'depreciation_expense_account': '6510'
+        },
+        {
+            'category_code': 'LEASE_ROU',
+            'category_name': 'Right-of-Use Assets',
+            'description': 'Leased assets under IFRS 16 / ASC 842',
+            'asset_type': 'LEASE_ROU',
+            'useful_life_years': 5,
+            'depreciation_method': 'STRAIGHT_LINE',
+            'asset_account': '1800',
+            'accumulated_depreciation_account': '1850',
+            'depreciation_expense_account': '6500'
+        },
+        {
+            'category_code': 'CONSTRUCTION_IP',
+            'category_name': 'Construction in Progress',
+            'description': 'Assets under construction',
+            'asset_type': 'TANGIBLE',
+            'useful_life_years': 0,
+            'depreciation_method': 'NONE',
+            'asset_account': '1660',
+            'accumulated_depreciation_account': '1660',
+            'depreciation_expense_account': '6500'
+        }
+    ]
+
+    created_count = 0
+    skipped_count = 0
+    errors = []
+
+    for cat_data in standard_categories:
+        try:
+            # Check if already exists
+            category_code = cat_data['category_code']
+            key = f"master-data/asset-categories/{org_id}/{category_code}.json"
+
+            if _get_json(key):
+                skipped_count += 1
+                continue
+
+            # Create category
+            category = {
+                'category_code': category_code,
+                'category_name': cat_data['category_name'],
+                'organization_id': org_id,
+                'description': cat_data['description'],
+                'parent_category': None,
+                'asset_type': cat_data['asset_type'],
+
+                'depreciation_defaults': {
+                    'useful_life_years': cat_data['useful_life_years'],
+                    'salvage_value_percent': 0.0,
+                    'depreciation_method': cat_data['depreciation_method'],
+                    'convention': 'HALF_MONTH'
+                },
+
+                'gl_accounts': {
+                    'asset_account': cat_data['asset_account'],
+                    'accumulated_depreciation_account': cat_data['accumulated_depreciation_account'],
+                    'depreciation_expense_account': cat_data['depreciation_expense_account'],
+                    'gain_account': '7100',
+                    'loss_account': '7200'
+                },
+
+                'is_active': True,
+                'custom_fields': {},
+
+                'metadata': {
+                    'created_by': 'system',
+                    'created_at': _iso(),
+                    'updated_at': _iso(),
+                    'version': 1
+                }
+            }
+
+            _put_json(key, category)
+            created_count += 1
+
+        except Exception as e:
+            errors.append(f"{cat_data['category_code']}: {str(e)}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Standard asset categories initialization completed',
+            'created': created_count,
+            'skipped': skipped_count,
+            'total': len(standard_categories),
+            'errors': errors if errors else None
+        })
+    }
+
+def lambda_handler(event, context):
+    """
+    Asset Category Management Lambda Handler
+
+    Operations:
+    - CREATE: Create new asset category
+    - UPDATE: Update existing category
+    - GET: Get specific category
+    - LIST: List all categories
+    - DELETE: Deactivate category
+    - INITIALIZE: Load standard categories
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if 'body' in event:
+                payload = json.loads(event['body'])
+            else:
+                payload = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid input format'})
+            }
+
+        operation = payload.get('operation', 'GET')
+
+        if operation == 'CREATE':
+            return create_category(payload)
+        elif operation == 'UPDATE':
+            return update_category(payload)
+        elif operation == 'GET':
+            return get_category(payload)
+        elif operation == 'LIST':
+            return list_categories(payload)
+        elif operation == 'DELETE':
+            return delete_category(payload)
+        elif operation == 'INITIALIZE':
+            return initialize_standard_categories(payload)
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Unknown operation: {operation}'})
+            }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }

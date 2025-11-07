@@ -1,0 +1,2 @@
+posting-failed-critical: arn:aws:sns:eu-central-1:838559287915:posting-failed-critical
+posting-failed-daily-summary: arn:aws:sns:eu-central-1:838559287915:posting-failed-daily-summary

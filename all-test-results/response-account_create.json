@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"error\": \"Missing required fields: account_code, account_name, account_type\"}"}

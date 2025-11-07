@@ -1,0 +1,1 @@
+{"statusCode": 201, "body": "{\"message\": \"Vendor created successfully\", \"vendor_id\": \"vend-4eb91814-ec8\", \"vendor_code\": \"VEN-MC-001\", \"vendor_name\": \"UK Supplier Ltd\", \"status\": \"active\", \"s3_key\": \"master-data/vendors/org-c3ba6548/VEN-MC-001.json\"}"}

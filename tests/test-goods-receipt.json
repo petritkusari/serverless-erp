@@ -1,0 +1,22 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "receipt_date": "2025-11-03",
+  "location_id": "loc-464f5f5c-337",
+  "po_id": "po-test-001",
+  "reference_number": "GR-TEST-001",
+  "lines": [
+    {
+      "line_number": 1,
+      "po_line_number": 1,
+      "product_id": "prd-aspirin-500mg",
+      "quantity_received": 10,
+      "unit_cost": 2.50,
+      "notes": "Test goods receipt"
+    }
+  ],
+  "user_context": {
+    "user_id": "test-user-001",
+    "username": "test@example.com"
+  }
+}

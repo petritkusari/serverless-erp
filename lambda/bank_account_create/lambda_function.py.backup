@@ -1,0 +1,473 @@
+import json
+import os
+import uuid
+import secrets
+import datetime
+import boto3
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- CLIENTS ----------
+s3_client = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+ACCOUNT_TYPES = ['CHECKING', 'SAVINGS', 'MONEY_MARKET', 'LINE_OF_CREDIT']
+CONNECTION_METHODS = ['MANUAL', 'CSV_IMPORT', 'PLAID', 'DIRECT_API']
+STATUS_ACTIVE = 'ACTIVE'
+STATUS_INACTIVE = 'INACTIVE'
+
+
+def lambda_handler(event, context):
+    """
+    Create bank account
+
+    Operations:
+    - CREATE: Create new bank account
+    - GET: Retrieve bank account details
+    - LIST: List all bank accounts
+    - UPDATE: Update bank account
+    - UPDATE_BALANCE: Update balances after reconciliation
+
+    Example CREATE:
+    {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "bank_name": "Chase Bank",
+        "account_number": "1234567890",
+        "account_type": "CHECKING",
+        "gl_account_code": "1000",
+        "routing_number": "021000021",
+        "swift_code": "CHASUS33",
+        "currency": "USD",
+        "connection_method": "CSV_IMPORT",
+        "auto_sync_enabled": false
+    }
+    """
+
+    try:
+        # Parse event
+        if isinstance(event, str):
+            data = json.loads(event)
+        elif isinstance(event, dict):
+            data = event.get('body')
+            if isinstance(data, str):
+                data = json.loads(data)
+            else:
+                data = event
+        else:
+            return error_response(400, 'Invalid event format')
+
+        operation = data.get('operation', 'CREATE')
+
+        if operation == 'CREATE':
+            return create_bank_account(data)
+        elif operation == 'GET':
+            return get_bank_account(data)
+        elif operation == 'LIST':
+            return list_bank_accounts(data)
+        elif operation == 'UPDATE':
+            return update_bank_account(data)
+        elif operation == 'UPDATE_BALANCE':
+            return update_balance(data)
+        else:
+            return error_response(400, f'Unknown operation: {operation}')
+
+    except Exception as e:
+        print(f"Error in lambda_handler: {str(e)}")
+        return error_response(500, f'Internal server error: {str(e)}')
+
+
+def create_bank_account(data):
+    """Create new bank account"""
+
+    organization_id = data.get('organization_id')
+    if not organization_id:
+        return error_response(400, 'organization_id is required')
+
+    bank_name = data.get('bank_name')
+    account_number = data.get('account_number')
+    account_type = data.get('account_type', 'CHECKING')
+    gl_account_code = data.get('gl_account_code', '1000')
+
+    if not bank_name or not account_number:
+        return error_response(400, 'bank_name and account_number are required')
+
+    if account_type not in ACCOUNT_TYPES:
+        return error_response(400, f'account_type must be one of: {", ".join(ACCOUNT_TYPES)}')
+
+    # Check if account already exists
+    existing = check_account_exists(organization_id, account_number)
+    if existing:
+        return error_response(409, f'Bank account with number ending in {account_number[-4:]} already exists')
+
+    # Verify GL account exists
+    gl_account = get_gl_account(organization_id, gl_account_code)
+    if not gl_account:
+        return error_response(400, f'GL account {gl_account_code} not found')
+
+    if gl_account.get('account_type') != 'Asset':
+        return error_response(400, f'GL account {gl_account_code} must be an Asset account')
+
+    # Create bank account ID
+    bank_account_id = f"bank-acc-{secrets.token_hex(6)}"
+
+    user_context = data.get('user_context', {})
+    created_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    # Mask account number for display
+    account_number_masked = f"****{account_number[-4:]}"
+
+    # Build bank account record
+    bank_account = {
+        'bank_account_id': bank_account_id,
+        'organization_id': organization_id,
+
+        'bank_name': bank_name,
+        'account_number_masked': account_number_masked,
+        'account_number_full': account_number,  # In production, encrypt this
+        'account_type': account_type,
+
+        'currency': data.get('currency', 'USD'),
+        'gl_account_code': gl_account_code,
+        'gl_account_name': gl_account.get('account_name', 'Cash'),
+
+        'routing_number': data.get('routing_number', ''),
+        'swift_code': data.get('swift_code', ''),
+        'iban': data.get('iban', ''),
+        'bank_code': data.get('bank_code', ''),
+        'branch_code': data.get('branch_code', ''),
+
+        'balances': {
+            'book_balance': 0.0,
+            'bank_balance': 0.0,
+            'outstanding_deposits': 0.0,
+            'outstanding_checks': 0.0,
+            'reconciled_balance': 0.0,
+            'last_reconciled_date': None,
+            'last_updated': get_current_timestamp()
+        },
+
+        'connection_config': {
+            'method': data.get('connection_method', 'MANUAL'),
+            'plaid_item_id': None,
+            'plaid_access_token': None,  # Should be stored in Secrets Manager
+            'auto_sync_enabled': data.get('auto_sync_enabled', False),
+            'sync_frequency': data.get('sync_frequency', 'DAILY'),
+            'last_sync': None,
+            'sync_status': None
+        },
+
+        'reconciliation_rules': {
+            'auto_match_threshold': data.get('auto_match_threshold', 0.95),
+            'date_tolerance_days': data.get('date_tolerance_days', 3),
+            'amount_tolerance_percent': data.get('amount_tolerance_percent', 0.01),
+            'auto_post_matches': data.get('auto_post_matches', True),
+            'require_approval': data.get('require_approval', False)
+        },
+
+        'status': STATUS_ACTIVE,
+
+        'metadata': {
+            'created_by': created_by,
+            'created_at': get_current_timestamp(),
+            'updated_at': get_current_timestamp(),
+            'updated_by': created_by,
+            'version': 1
+        },
+
+        'notes': data.get('notes', '')
+    }
+
+    # Save to S3
+    save_bank_account(bank_account)
+
+    # Create index
+    create_index(organization_id, bank_account_id, bank_name, STATUS_ACTIVE)
+
+    print(f"Bank account created: {bank_account_id} - {bank_name} {account_number_masked}")
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': 'Bank account created successfully',
+            'bank_account_id': bank_account_id,
+            'bank_name': bank_name,
+            'account_number_masked': account_number_masked,
+            'account_type': account_type,
+            'status': STATUS_ACTIVE,
+            'bank_account': bank_account
+        }, default=str)
+    }
+
+
+def get_bank_account(data):
+    """Get bank account details"""
+
+    bank_account_id = data.get('bank_account_id')
+    if not bank_account_id:
+        return error_response(400, 'bank_account_id is required')
+
+    bank_account = load_bank_account(bank_account_id)
+
+    if not bank_account:
+        return error_response(404, f'Bank account {bank_account_id} not found')
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'bank_account': bank_account
+        }, default=str)
+    }
+
+
+def list_bank_accounts(data):
+    """List all bank accounts for organization"""
+
+    organization_id = data.get('organization_id')
+    if not organization_id:
+        return error_response(400, 'organization_id is required')
+
+    status_filter = data.get('status')  # Optional: ACTIVE, INACTIVE
+
+    try:
+        prefix = f'master-data/bank-accounts/{organization_id}/'
+        paginator = s3_client.get_paginator('list_objects_v2')
+
+        bank_accounts = []
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                account = json.loads(response['Body'].read().decode('utf-8'))
+
+                # Apply status filter if specified
+                if status_filter and account.get('status') != status_filter:
+                    continue
+
+                bank_accounts.append(account)
+
+        # Sort by bank name
+        bank_accounts.sort(key=lambda x: x.get('bank_name', ''))
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'count': len(bank_accounts),
+                'bank_accounts': bank_accounts
+            }, default=str)
+        }
+
+    except Exception as e:
+        print(f"Error listing bank accounts: {e}")
+        return error_response(500, f'Error listing bank accounts: {str(e)}')
+
+
+def update_bank_account(data):
+    """Update bank account details"""
+
+    bank_account_id = data.get('bank_account_id')
+    if not bank_account_id:
+        return error_response(400, 'bank_account_id is required')
+
+    bank_account = load_bank_account(bank_account_id)
+    if not bank_account:
+        return error_response(404, f'Bank account {bank_account_id} not found')
+
+    user_context = data.get('user_context', {})
+    updated_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    # Update fields
+    updatable_fields = [
+        'bank_name', 'routing_number', 'swift_code', 'iban',
+        'bank_code', 'branch_code', 'notes', 'status'
+    ]
+
+    for field in updatable_fields:
+        if field in data:
+            bank_account[field] = data[field]
+
+    # Update connection config
+    if 'connection_config' in data:
+        for key, value in data['connection_config'].items():
+            bank_account['connection_config'][key] = value
+
+    # Update reconciliation rules
+    if 'reconciliation_rules' in data:
+        for key, value in data['reconciliation_rules'].items():
+            bank_account['reconciliation_rules'][key] = value
+
+    # Update metadata
+    bank_account['metadata']['updated_at'] = get_current_timestamp()
+    bank_account['metadata']['updated_by'] = updated_by
+    bank_account['metadata']['version'] += 1
+
+    # Save
+    save_bank_account(bank_account)
+
+    print(f"Bank account updated: {bank_account_id}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Bank account updated successfully',
+            'bank_account_id': bank_account_id,
+            'bank_account': bank_account
+        }, default=str)
+    }
+
+
+def update_balance(data):
+    """Update bank account balances after reconciliation"""
+
+    bank_account_id = data.get('bank_account_id')
+    if not bank_account_id:
+        return error_response(400, 'bank_account_id is required')
+
+    bank_account = load_bank_account(bank_account_id)
+    if not bank_account:
+        return error_response(404, f'Bank account {bank_account_id} not found')
+
+    # Update balance fields
+    balance_fields = [
+        'book_balance', 'bank_balance', 'outstanding_deposits',
+        'outstanding_checks', 'reconciled_balance'
+    ]
+
+    for field in balance_fields:
+        if field in data:
+            bank_account['balances'][field] = float(data[field])
+
+    if 'last_reconciled_date' in data:
+        bank_account['balances']['last_reconciled_date'] = data['last_reconciled_date']
+
+    bank_account['balances']['last_updated'] = get_current_timestamp()
+    bank_account['metadata']['updated_at'] = get_current_timestamp()
+    bank_account['metadata']['version'] += 1
+
+    # Save
+    save_bank_account(bank_account)
+
+    print(f"Bank account balance updated: {bank_account_id}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Bank account balance updated successfully',
+            'bank_account_id': bank_account_id,
+            'balances': bank_account['balances']
+        }, default=str)
+    }
+
+
+# ========== UTILITY FUNCTIONS ==========
+
+def check_account_exists(organization_id, account_number):
+    """Check if account with this number already exists"""
+    try:
+        prefix = f'master-data/bank-accounts/{organization_id}/'
+        paginator = s3_client.get_paginator('list_objects_v2')
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                account = json.loads(response['Body'].read().decode('utf-8'))
+
+                if account.get('account_number_full') == account_number:
+                    return True
+
+        return False
+
+    except Exception as e:
+        print(f"Error checking account exists: {e}")
+        return False
+
+
+def get_gl_account(organization_id, account_code):
+    """Get GL account"""
+    try:
+        key = f'master-data/accounts/{organization_id}/{account_code}.json'
+        response = s3_client.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(response['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+
+def save_bank_account(bank_account):
+    """Save bank account to S3"""
+    key = f"master-data/bank-accounts/{bank_account['organization_id']}/{bank_account['bank_account_id']}.json"
+
+    s3_client.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(bank_account, indent=2, default=str),
+        ContentType='application/json'
+    )
+
+    print(f"Bank account saved: {key}")
+
+
+def load_bank_account(bank_account_id):
+    """Load bank account from S3"""
+    try:
+        # Search for the account
+        paginator = s3_client.get_paginator('list_objects_v2')
+        prefix = 'master-data/bank-accounts/'
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if bank_account_id in obj['Key']:
+                    response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                    account = json.loads(response['Body'].read().decode('utf-8'))
+
+                    if account['bank_account_id'] == bank_account_id:
+                        return account
+
+        return None
+
+    except Exception as e:
+        print(f"Error loading bank account: {e}")
+        return None
+
+
+def create_index(organization_id, bank_account_id, bank_name, status):
+    """Create index for fast lookups"""
+    index_key = f"indexes/bank-accounts-by-status/{organization_id}/{status}/{bank_account_id}.json"
+
+    s3_client.put_object(
+        Bucket=BUCKET,
+        Key=index_key,
+        Body=json.dumps({
+            'bank_account_id': bank_account_id,
+            'bank_name': bank_name
+        }),
+        ContentType='application/json'
+    )
+
+
+def get_current_timestamp():
+    """Get current timestamp in ISO format"""
+    return datetime.datetime.utcnow().isoformat() + 'Z'
+
+
+def error_response(status_code, message):
+    """Return error response"""
+    return {
+        'statusCode': status_code,
+        'body': json.dumps({
+            'error': message
+        })
+    }

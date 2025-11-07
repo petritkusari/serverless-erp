@@ -1,0 +1,15 @@
+{
+  "operation": "CREATE",
+  "receipt_type": "PAYMENT",
+  "organization_id": "org-c3ba6548",
+  "customer_code": "CUST-001",
+  "receipt_amount": 2500.00,
+  "receipt_date": "2025-10-29",
+  "receipt_method": "CHECK",
+  "deposit_to_account": "1000",
+  "reference_number": "CHK-5001",
+  "notes": "Check payment",
+  "auto_post": true,
+  "applied_to_invoices": [],
+  "user_context": {"user_id": "usr-001"}
+}

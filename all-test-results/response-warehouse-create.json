@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_code, location_name\"}", "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}}

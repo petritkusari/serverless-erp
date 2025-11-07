@@ -1,0 +1,30 @@
+{
+  "organization_id": "org-c3ba6548",
+  "plan_name": "Q1 2026 Cycle Count Plan",
+  "plan_type": "CONTINUOUS",
+  "frequency": "WEEKLY",
+  "zones": [
+    "zone-picking-a",
+    "zone-picking-b"
+  ],
+  "abc_classification": {
+    "A_items": {
+      "frequency": "WEEKLY",
+      "value_threshold_min": 10000
+    },
+    "B_items": {
+      "frequency": "MONTHLY",
+      "value_threshold_min": 1000,
+      "value_threshold_max": 9999
+    },
+    "C_items": {
+      "frequency": "QUARTERLY",
+      "value_threshold_max": 999
+    }
+  },
+  "start_date": "2026-01-01",
+  "user_context": {
+    "user_id": "user-manager01",
+    "user_name": "Jane Manager"
+  }
+}

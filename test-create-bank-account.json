@@ -1,0 +1,18 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "bank_name": "Chase Bank",
+  "account_number": "1234567890",
+  "account_type": "CHECKING",
+  "gl_account_code": "1000",
+  "routing_number": "021000021",
+  "swift_code": "CHASUS33",
+  "currency": "USD",
+  "connection_method": "CSV_IMPORT",
+  "auto_sync_enabled": false,
+  "user_context": {
+    "user_id": "usr-001",
+    "username": "test_user"
+  },
+  "notes": "Test bank account for reconciliation"
+}

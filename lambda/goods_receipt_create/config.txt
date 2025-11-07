@@ -1,0 +1,39 @@
+Function: goods_receipt_create
+Runtime: python3.12
+Handler: lambda_function.lambda_handler
+Architecture: arm64
+Memory: 512 MB
+Timeout: 90 seconds
+Role: ERP-Lambda-Execution-Role
+
+Environment Variables:
+BUCKET_NAME=erp-serv-acc-dev-europe-frankfurt
+AWS_REGION=eu-central-1
+
+Description:
+Receives inventory against purchase orders with automatic GL posting.
+Integrates with inventory_manage for stock updates and journal_entry_create for accounting.
+Supports accrual accounting (goods received not invoiced).
+
+Permissions Required:
+- S3: GetObject, PutObject (erp-serv-acc-dev-europe-frankfurt/*)
+- Lambda: InvokeFunction (inventory_manage, journal_entry_create)
+
+Integration:
+- Calls inventory_manage to create inventory transactions
+- Calls journal_entry_create to post GL entries
+- Updates purchase order status and quantities
+
+Deployment:
+cd /c/aws/lambda/goods_receipt_create
+zip -r ../goods_receipt_create.zip lambda_function.py
+aws lambda create-function \
+  --function-name goods_receipt_create \
+  --runtime python3.12 \
+  --role arn:aws:iam::838559287915:role/ERP-Lambda-Execution-Role \
+  --handler lambda_function.lambda_handler \
+  --zip-file fileb://../goods_receipt_create.zip \
+  --timeout 90 \
+  --memory-size 512 \
+  --region eu-central-1 \
+  --architectures arm64

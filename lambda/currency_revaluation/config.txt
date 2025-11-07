@@ -1,0 +1,14 @@
+Function: currency_revaluation
+Runtime: python3.12
+Handler: lambda_function.lambda_handler
+Role: ERP-Lambda-Execution-Role
+Memory: 512 MB
+Timeout: 300 seconds
+Architecture: arm64
+Environment Variables:
+  BUCKET_NAME: erp-serv-acc-dev-europe-frankfurt
+  BASE_CURRENCY: EUR
+  EXCHANGE_RATE_LAMBDA: exchange_rate_manage
+  FX_GAIN_UNREALIZED: 5320
+  FX_LOSS_UNREALIZED: 5330
+Description: Month-end currency revaluation for unrealized FX gains and losses on open AR/AP balances

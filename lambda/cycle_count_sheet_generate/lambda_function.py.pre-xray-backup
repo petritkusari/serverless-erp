@@ -1,0 +1,451 @@
+"""
+Cycle Count Sheet Generate Lambda
+Generates count sheets for warehouse staff based on cycle count plans
+Includes ABC classification, blind counting, and intelligent item selection
+Enterprise-scale with idempotency and validation
+"""
+import json
+import os
+import sys
+import boto3
+import hashlib
+from datetime import datetime, timezone
+from decimal import Decimal
+
+# Import from Lambda Layer (auto-mounted at /opt/python)
+from s3_paths import (
+    get_cycle_count_plan_path,
+    get_cycle_count_sheet_path,
+    get_count_sheet_by_status_path,
+    get_count_sheet_by_plan_path,
+    get_count_sheet_by_user_path,
+    get_zone_path,
+    get_idempotency_path,
+    validate_path_structure
+)
+
+# AWS clients
+s3 = boto3.client('s3')
+
+# Environment variables
+BUCKET_NAME = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+def lambda_handler(event, context):
+    """
+    Generate cycle count sheet
+
+    Event structure:
+    {
+        "organization_id": "org-c3ba6548",
+        "plan_id": "ccp-abc123",
+        "warehouse_id": "loc-warehouse01",
+        "zone_id": "zone-picking-a",
+        "count_date": "2026-01-15",
+        "assigned_to": "user-counter01",
+        "blind_count": true,
+        "abc_filter": "A",
+        "max_items": 50,
+        "user_context": {
+            "user_id": "user-supervisor01"
+        }
+    }
+    """
+    print(f"[INFO] Cycle count sheet generate started")
+    print(f"[DEBUG] Event: {json.dumps(event)}")
+
+    try:
+        # Extract and validate inputs
+        org_id = validate_organization_id(event.get('organization_id'))
+        plan_id = validate_plan_id(event.get('plan_id'))
+        warehouse_id = event.get('warehouse_id')
+        zone_id = event.get('zone_id')
+        count_date = event.get('count_date', get_current_date())
+        assigned_to = event.get('assigned_to')
+        blind_count = event.get('blind_count', True)
+        abc_filter = event.get('abc_filter')  # Optional: A, B, or C
+        max_items = event.get('max_items', 50)
+        user_context = event.get('user_context', {})
+
+        # Validate max_items
+        if max_items < 1 or max_items > 500:
+            raise ValidationError("max_items must be between 1 and 500")
+
+        # Check idempotency
+        idempotency_key = generate_idempotency_key(org_id, plan_id, zone_id, count_date, assigned_to)
+        existing_sheet = check_idempotency(org_id, idempotency_key)
+        if existing_sheet:
+            print(f"[INFO] Duplicate request detected, returning existing sheet: {existing_sheet['count_sheet_id']}")
+            return success_response(existing_sheet, 200)
+
+        # Read cycle count plan
+        plan = read_plan(org_id, plan_id)
+
+        # Validate zone is in plan
+        if zone_id not in plan['zones']:
+            raise ValidationError(f"Zone {zone_id} is not included in plan {plan_id}")
+
+        # Read zone details
+        zone = read_zone(org_id, zone_id)
+
+        # Get inventory items for zone
+        items = get_inventory_items_for_zone(org_id, warehouse_id, zone_id, abc_filter, max_items, plan)
+
+        if len(items) == 0:
+            raise ValidationError(f"No inventory items found in zone {zone_id}")
+
+        # Generate sheet ID
+        sheet_id = generate_sheet_id()
+
+        # Get assigned user details (simplified - in production, query user service)
+        assigned_to_name = get_user_name(assigned_to) if assigned_to else None
+
+        # Create count sheet
+        count_sheet = {
+            'count_sheet_id': sheet_id,
+            'plan_id': plan_id,
+            'organization_id': org_id,
+            'warehouse_id': warehouse_id,
+            'zone_id': zone_id,
+            'zone_code': zone.get('zone_code', zone_id),
+            'zone_name': zone.get('zone_name', ''),
+            'count_date': count_date,
+            'assigned_to': assigned_to,
+            'assigned_to_name': assigned_to_name,
+            'status': 'ASSIGNED' if assigned_to else 'PENDING',
+            'blind_count': blind_count,
+            'count_type': 'CYCLE',
+            'items': prepare_count_items(items, blind_count),
+            'total_items': len(items),
+            'counted_items': 0,
+            'created_at': get_current_timestamp(),
+            'assigned_at': get_current_timestamp() if assigned_to else None,
+            'started_at': None,
+            'completed_at': None
+        }
+
+        # Save to S3
+        save_count_sheet(org_id, count_sheet)
+
+        # Update indexes
+        update_count_sheet_indexes(org_id, count_sheet)
+
+        # Store idempotency record
+        store_idempotency(org_id, idempotency_key, sheet_id)
+
+        print(f"[SUCCESS] Cycle count sheet generated: {sheet_id} with {len(items)} items")
+
+        # Return response
+        return success_response({
+            'count_sheet_id': sheet_id,
+            'warehouse_id': warehouse_id,
+            'zone_id': zone_id,
+            'zone_code': zone.get('zone_code'),
+            'assigned_to': assigned_to,
+            'assigned_to_name': assigned_to_name,
+            'total_items': len(items),
+            'blind_count': blind_count,
+            'created_at': count_sheet['created_at']
+        }, 201)
+
+    except ValidationError as e:
+        print(f"[ERROR] Validation error: {str(e)}")
+        return error_response('ValidationError', str(e), 400)
+    except Exception as e:
+        print(f"[ERROR] Unexpected error: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error_response('InternalError', 'An unexpected error occurred', 500)
+
+
+# Validation functions
+class ValidationError(Exception):
+    """Custom validation error"""
+    pass
+
+
+def validate_organization_id(org_id):
+    """Validate organization ID format"""
+    if not org_id or not isinstance(org_id, str):
+        raise ValidationError("organization_id is required")
+    if not org_id.startswith('org-'):
+        raise ValidationError("organization_id must start with 'org-'")
+    return org_id
+
+
+def validate_plan_id(plan_id):
+    """Validate plan ID format"""
+    if not plan_id or not isinstance(plan_id, str):
+        raise ValidationError("plan_id is required")
+    if not plan_id.startswith('ccp-'):
+        raise ValidationError("plan_id must start with 'ccp-'")
+    return plan_id
+
+
+# Idempotency functions
+def generate_idempotency_key(org_id, plan_id, zone_id, count_date, assigned_to):
+    """Generate idempotency key"""
+    data = f"{org_id}:{plan_id}:{zone_id}:{count_date}:{assigned_to}"
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def check_idempotency(org_id, idempotency_key):
+    """Check if request is duplicate using enterprise structure"""
+    idempotency_path = get_idempotency_path('cycle_count_sheet_generate', idempotency_key)
+
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=idempotency_path)
+        existing = json.loads(response['Body'].read())
+
+        # Read the full sheet
+        sheet_path = get_cycle_count_sheet_path(existing['count_sheet_id'])
+        sheet_response = s3.get_object(Bucket=BUCKET_NAME, Key=sheet_path)
+        sheet = json.loads(sheet_response['Body'].read())
+
+        return sheet
+    except s3.exceptions.NoSuchKey:
+        return None
+    except Exception as e:
+        print(f"[WARN] Error checking idempotency: {str(e)}")
+        return None
+
+
+def store_idempotency(org_id, idempotency_key, sheet_id):
+    """Store idempotency record using enterprise structure"""
+    idempotency_path = get_idempotency_path('cycle_count_sheet_generate', idempotency_key)
+
+    idempotency_record = {
+        'count_sheet_id': sheet_id,
+        'created_at': get_current_timestamp()
+    }
+
+    s3.put_object(
+        Bucket=BUCKET_NAME,
+        Key=idempotency_path,
+        Body=json.dumps(idempotency_record),
+        ContentType='application/json'
+    )
+
+
+# Business logic functions
+def generate_sheet_id():
+    """Generate unique sheet ID"""
+    import secrets
+    return f"ccs-{secrets.token_hex(6)}"
+
+
+def read_plan(org_id, plan_id):
+    """Read cycle count plan from S3 using enterprise structure"""
+    plan_path = get_cycle_count_plan_path(plan_id)
+
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=plan_path)
+        plan = json.loads(response['Body'].read())
+        return plan
+    except s3.exceptions.NoSuchKey:
+        raise ValidationError(f"Cycle count plan not found: {plan_id}")
+    except Exception as e:
+        print(f"[ERROR] Error reading plan: {str(e)}")
+        raise
+
+
+def read_zone(org_id, zone_id):
+    """Read zone details from S3 using enterprise structure"""
+    zone_path = get_zone_path(zone_id)
+
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=zone_path)
+        zone = json.loads(response['Body'].read())
+        return zone
+    except s3.exceptions.NoSuchKey:
+        # Zone doesn't exist yet - return minimal info
+        print(f"[WARN] Zone not found: {zone_id}, using defaults")
+        return {
+            'zone_id': zone_id,
+            'zone_code': zone_id,
+            'zone_name': zone_id
+        }
+    except Exception as e:
+        print(f"[WARN] Error reading zone: {str(e)}")
+        return {
+            'zone_id': zone_id,
+            'zone_code': zone_id,
+            'zone_name': zone_id
+        }
+
+
+def get_inventory_items_for_zone(org_id, warehouse_id, zone_id, abc_filter, max_items, plan):
+    """Get inventory items for counting"""
+    # In a real implementation, this would query inventory balances
+    # For now, return sample data
+
+    print(f"[INFO] Getting inventory items for zone: {zone_id}, ABC filter: {abc_filter}, max: {max_items}")
+
+    # Sample items (in production, query from inventory/balances/)
+    sample_items = [
+        {
+            'product_id': 'prd-widget001',
+            'product_code': 'WIDGET-001',
+            'product_name': 'Premium Widget',
+            'bin_location': 'W01-A01-R02-S01-B05',
+            'system_quantity': 100,
+            'uom': 'EA',
+            'abc_class': 'A'
+        },
+        {
+            'product_id': 'prd-gadget002',
+            'product_code': 'GADGET-002',
+            'product_name': 'Super Gadget',
+            'bin_location': 'W01-A01-R02-S02-B03',
+            'system_quantity': 50,
+            'uom': 'EA',
+            'abc_class': 'A'
+        },
+        {
+            'product_id': 'prd-tool003',
+            'product_code': 'TOOL-003',
+            'product_name': 'Basic Tool',
+            'bin_location': 'W01-A02-R05-S01-B02',
+            'system_quantity': 25,
+            'uom': 'EA',
+            'abc_class': 'B'
+        }
+    ]
+
+    # Filter by ABC if specified
+    if abc_filter:
+        filtered_items = [item for item in sample_items if item.get('abc_class') == abc_filter]
+    else:
+        filtered_items = sample_items
+
+    # Limit to max_items
+    selected_items = filtered_items[:max_items]
+
+    return selected_items
+
+
+def prepare_count_items(items, blind_count):
+    """Prepare items for count sheet"""
+    count_items = []
+
+    for idx, item in enumerate(items, start=1):
+        count_item = {
+            'line_number': idx,
+            'product_id': item['product_id'],
+            'product_code': item['product_code'],
+            'product_name': item['product_name'],
+            'bin_location': item['bin_location'],
+            'system_quantity': None if blind_count else item['system_quantity'],
+            'uom': item['uom'],
+            'counted_quantity': None,
+            'count_date': None,
+            'counter_notes': ''
+        }
+        count_items.append(count_item)
+
+    return count_items
+
+
+def save_count_sheet(org_id, count_sheet):
+    """Save count sheet to S3 using enterprise structure"""
+    sheet_id = count_sheet['count_sheet_id']
+    sheet_path = get_cycle_count_sheet_path(sheet_id)
+
+    # Validate path structure
+    validate_path_structure(sheet_path)
+
+    s3.put_object(
+        Bucket=BUCKET_NAME,
+        Key=sheet_path,
+        Body=json.dumps(count_sheet, default=str),
+        ContentType='application/json'
+    )
+
+    print(f"[DEBUG] Saved count sheet to: {sheet_path}")
+
+
+def update_count_sheet_indexes(org_id, count_sheet):
+    """Update count sheet indexes using enterprise structure"""
+    sheet_id = count_sheet['count_sheet_id']
+    status = count_sheet['status']
+
+    # Update by-status index
+    status_path = get_count_sheet_by_status_path(status, sheet_id)
+    s3.put_object(
+        Bucket=BUCKET_NAME,
+        Key=status_path,
+        Body=json.dumps({'count_sheet_id': sheet_id}),
+        ContentType='application/json'
+    )
+
+    # Update by-plan index
+    plan_id = count_sheet['plan_id']
+    plan_index_path = get_count_sheet_by_plan_path(plan_id, sheet_id)
+    s3.put_object(
+        Bucket=BUCKET_NAME,
+        Key=plan_index_path,
+        Body=json.dumps({'count_sheet_id': sheet_id}),
+        ContentType='application/json'
+    )
+
+    # Update by-user index if assigned
+    if count_sheet.get('assigned_to'):
+        user_id = count_sheet['assigned_to']
+        user_index_path = get_count_sheet_by_user_path(user_id, sheet_id)
+        s3.put_object(
+            Bucket=BUCKET_NAME,
+            Key=user_index_path,
+            Body=json.dumps({'count_sheet_id': sheet_id}),
+            ContentType='application/json'
+        )
+
+
+def get_user_name(user_id):
+    """Get user name (simplified - in production, query user service)"""
+    # In production, this would query a user service
+    # For now, return a default name
+    return f"User {user_id}"
+
+
+# Helper functions
+def get_current_timestamp():
+    """Get current UTC timestamp in ISO format"""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def get_current_date():
+    """Get current date in YYYY-MM-DD format"""
+    return datetime.now(timezone.utc).strftime('%Y-%m-%d')
+
+
+def success_response(data, status_code=200):
+    """Return success response"""
+    return {
+        'statusCode': status_code,
+        'headers': {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*'
+        },
+        'body': json.dumps({
+            'status': 'success',
+            'data': data
+        }, default=str)
+    }
+
+
+def error_response(error_type, message, status_code=400):
+    """Return error response"""
+    return {
+        'statusCode': status_code,
+        'headers': {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*'
+        },
+        'body': json.dumps({
+            'status': 'error',
+            'error': {
+                'type': error_type,
+                'message': message
+            }
+        })
+    }

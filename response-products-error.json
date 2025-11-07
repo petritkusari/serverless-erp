@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"ok\": false, \"error\": {\"code\": \"INVALID_OPERATION\", \"message\": \"Unknown operation: INVALID_OPERATION\", \"details\": {\"valid_operations\": [\"CREATE\", \"GET\", \"LIST\", \"UPDATE\", \"DELETE\", \"SEARCH\"]}}, \"metadata\": {\"timestamp\": \"2025-11-03T14:42:46.614512Z\"}}"}

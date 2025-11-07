@@ -1,0 +1,567 @@
+import json
+import os
+import datetime
+import boto3
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- CLIENTS ----------
+s3_client = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+STATUS_UNMATCHED = 'UNMATCHED'
+STATUS_MATCHED = 'MATCHED'
+STATUS_REVIEWED = 'REVIEWED'
+
+TRANSACTION_TYPE_CREDIT = 'CREDIT'
+TRANSACTION_TYPE_DEBIT = 'DEBIT'
+
+
+def lambda_handler(event, context):
+    """
+    Auto-match bank transactions with ERP transactions
+
+    Matching Rules (8 rules with confidence scoring):
+    1. Exact match (amount + date + reference) - 100%
+    2. Amount + date range (±3 days) - 95%
+    3. Amount + description match - 90%
+    4. Check number match - 98%
+    5. Reference number match - 95%
+    6. Amount range + party (1% tolerance) - 85%
+    7. Multiple transactions aggregate - 80%
+    8. ML fuzzy match (future) - 70-90%
+
+    Example:
+    {
+        "bank_account_id": "bank-acc-xxx",
+        "batch_id": "batch-xxx",
+        "period_start": "2025-10-01",
+        "period_end": "2025-10-31",
+        "min_confidence": 0.90
+    }
+    """
+
+    try:
+        # Parse event
+        if isinstance(event, str):
+            data = json.loads(event)
+        elif isinstance(event, dict):
+            data = event.get('body')
+            if isinstance(data, str):
+                data = json.loads(data)
+            else:
+                data = event
+        else:
+            return error_response(400, 'Invalid event format')
+
+        bank_account_id = data.get('bank_account_id')
+        if not bank_account_id:
+            return error_response(400, 'bank_account_id is required')
+
+        # Get bank account
+        bank_account = get_bank_account(bank_account_id)
+        if not bank_account:
+            return error_response(404, f'Bank account {bank_account_id} not found')
+
+        organization_id = bank_account['organization_id']
+
+        # Get unmatched bank transactions
+        batch_id = data.get('batch_id')
+        period_start = data.get('period_start')
+        period_end = data.get('period_end')
+
+        bank_transactions = get_unmatched_bank_transactions(
+            bank_account_id, batch_id, period_start, period_end
+        )
+
+        if not bank_transactions:
+            return {
+                'statusCode': 200,
+                'body': json.dumps({
+                    'message': 'No unmatched transactions found',
+                    'total_transactions': 0,
+                    'matched': 0,
+                    'unmatched': 0
+                })
+            }
+
+        print(f"Found {len(bank_transactions)} unmatched bank transactions")
+
+        # Get ERP transactions for matching
+        erp_transactions = get_erp_transactions(organization_id, period_start, period_end)
+        print(f"Found {len(erp_transactions)} ERP transactions")
+
+        # Run matching algorithm
+        min_confidence = data.get('min_confidence', 0.90)
+        auto_post = data.get('auto_post', bank_account.get('reconciliation_rules', {}).get('auto_post_matches', True))
+
+        results = {
+            'matched': [],
+            'unmatched': [],
+            'total_confidence_sum': 0
+        }
+
+        for bank_txn in bank_transactions:
+            match = find_best_match(bank_txn, erp_transactions, min_confidence)
+
+            if match:
+                # Update bank transaction
+                bank_txn['reconciliation_status'] = STATUS_MATCHED
+                bank_txn['matched_erp_transaction_id'] = match['erp_transaction_id']
+                bank_txn['matched_erp_transaction_type'] = match['erp_transaction_type']
+                bank_txn['match_confidence'] = match['confidence']
+                bank_txn['match_method'] = match['rule']
+                bank_txn['matched_at'] = get_current_timestamp()
+
+                # Save updated bank transaction
+                save_bank_transaction(bank_txn)
+
+                # Mark ERP transaction as matched (add to its metadata)
+                mark_erp_transaction_matched(match['erp_transaction'], bank_txn['bank_transaction_id'])
+
+                results['matched'].append({
+                    'bank_transaction_id': bank_txn['bank_transaction_id'],
+                    'bank_date': bank_txn['transaction_date'],
+                    'bank_amount': bank_txn['amount'],
+                    'bank_description': bank_txn['description'],
+                    'erp_transaction_id': match['erp_transaction_id'],
+                    'erp_transaction_type': match['erp_transaction_type'],
+                    'confidence': match['confidence'],
+                    'rule': match['rule']
+                })
+
+                results['total_confidence_sum'] += match['confidence']
+
+                print(f"Matched: {bank_txn['description']} → {match['erp_transaction_type']} "
+                      f"({match['confidence']*100:.1f}% via {match['rule']})")
+            else:
+                results['unmatched'].append({
+                    'bank_transaction_id': bank_txn['bank_transaction_id'],
+                    'date': bank_txn['transaction_date'],
+                    'amount': bank_txn['amount'],
+                    'description': bank_txn['description'],
+                    'type': bank_txn['transaction_type']
+                })
+
+        matched_count = len(results['matched'])
+        unmatched_count = len(results['unmatched'])
+        total_count = matched_count + unmatched_count
+
+        avg_confidence = results['total_confidence_sum'] / matched_count if matched_count > 0 else 0
+        match_rate = (matched_count / total_count * 100) if total_count > 0 else 0
+
+        print(f"Matching complete: {matched_count} matched ({match_rate:.1f}%), {unmatched_count} unmatched")
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': 'Auto-matching completed',
+                'total_transactions': total_count,
+                'matched': matched_count,
+                'unmatched': unmatched_count,
+                'match_rate': f"{match_rate:.1f}%",
+                'avg_confidence': f"{avg_confidence:.2f}",
+                'results': results
+            }, default=str)
+        }
+
+    except Exception as e:
+        print(f"Error in lambda_handler: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error_response(500, f'Internal server error: {str(e)}')
+
+
+def find_best_match(bank_txn, erp_transactions, min_confidence):
+    """
+    Find best matching ERP transaction for bank transaction
+    Returns: {erp_transaction, erp_transaction_id, erp_transaction_type, confidence, rule}
+    """
+
+    best_match = None
+    best_confidence = 0
+    best_rule = None
+
+    for erp_txn in erp_transactions:
+        # Already matched?
+        if erp_txn.get('bank_matched'):
+            continue
+
+        # Run all matching rules
+        matches = []
+
+        # Rule 1: Exact match (amount + date + reference)
+        confidence, rule = rule_exact_match(bank_txn, erp_txn)
+        if confidence > 0:
+            matches.append((confidence, rule, erp_txn))
+
+        # Rule 2: Amount + date range (±3 days)
+        confidence, rule = rule_amount_date_range(bank_txn, erp_txn)
+        if confidence > 0:
+            matches.append((confidence, rule, erp_txn))
+
+        # Rule 3: Amount + description match
+        confidence, rule = rule_amount_description(bank_txn, erp_txn)
+        if confidence > 0:
+            matches.append((confidence, rule, erp_txn))
+
+        # Rule 4: Check number match
+        confidence, rule = rule_check_number(bank_txn, erp_txn)
+        if confidence > 0:
+            matches.append((confidence, rule, erp_txn))
+
+        # Rule 5: Reference number match
+        confidence, rule = rule_reference_match(bank_txn, erp_txn)
+        if confidence > 0:
+            matches.append((confidence, rule, erp_txn))
+
+        # Rule 6: Amount range + party
+        confidence, rule = rule_amount_range_party(bank_txn, erp_txn)
+        if confidence > 0:
+            matches.append((confidence, rule, erp_txn))
+
+        # Get best match for this ERP transaction
+        if matches:
+            confidence, rule, txn = max(matches, key=lambda x: x[0])
+            if confidence > best_confidence:
+                best_confidence = confidence
+                best_rule = rule
+                best_match = erp_txn
+
+    # Return best match if above threshold
+    if best_match and best_confidence >= min_confidence:
+        return {
+            'erp_transaction': best_match,
+            'erp_transaction_id': best_match['transaction_id'],
+            'erp_transaction_type': best_match['transaction_type'],
+            'confidence': best_confidence,
+            'rule': best_rule
+        }
+
+    return None
+
+
+# ========== MATCHING RULES ==========
+
+def rule_exact_match(bank_txn, erp_txn):
+    """Rule 1: Exact match (amount + date + reference) - 100% confidence"""
+
+    if (bank_txn['amount'] == erp_txn['amount'] and
+        bank_txn['transaction_date'] == erp_txn['date'] and
+        bank_txn['reference_number'] and
+        bank_txn['reference_number'] in erp_txn.get('reference', '')):
+        return 1.00, 'EXACT_MATCH'
+
+    return 0, None
+
+
+def rule_amount_date_range(bank_txn, erp_txn):
+    """Rule 2: Amount + date range (±3 days) - 95% confidence"""
+
+    if abs(bank_txn['amount'] - erp_txn['amount']) < 0.01:
+        try:
+            bank_date = datetime.datetime.strptime(bank_txn['transaction_date'], '%Y-%m-%d').date()
+            erp_date = datetime.datetime.strptime(erp_txn['date'], '%Y-%m-%d').date()
+            days_diff = abs((bank_date - erp_date).days)
+
+            if days_diff <= 3:
+                # Higher confidence for closer dates
+                confidence = 0.95 - (days_diff * 0.02)
+                return confidence, 'AMOUNT_DATE_RANGE'
+        except:
+            pass
+
+    return 0, None
+
+
+def rule_amount_description(bank_txn, erp_txn):
+    """Rule 3: Amount + description match - 90% confidence"""
+
+    if abs(bank_txn['amount'] - erp_txn['amount']) < 0.01:
+        bank_desc_norm = bank_txn['description_normalized']
+        erp_party_norm = normalize_text(erp_txn.get('party_name', ''))
+
+        if erp_party_norm and erp_party_norm in bank_desc_norm:
+            return 0.90, 'AMOUNT_DESCRIPTION'
+
+        # Check for partial match
+        erp_words = erp_party_norm.split()
+        if erp_words and any(word in bank_desc_norm for word in erp_words if len(word) > 3):
+            return 0.85, 'AMOUNT_DESCRIPTION_PARTIAL'
+
+    return 0, None
+
+
+def rule_check_number(bank_txn, erp_txn):
+    """Rule 4: Check number match - 98% confidence"""
+
+    if (bank_txn.get('check_number') and
+        erp_txn.get('check_number') and
+        bank_txn['check_number'] == erp_txn['check_number']):
+        return 0.98, 'CHECK_NUMBER'
+
+    return 0, None
+
+
+def rule_reference_match(bank_txn, erp_txn):
+    """Rule 5: Reference number match - 95% confidence"""
+
+    if bank_txn.get('reference_number') and erp_txn.get('reference'):
+        if bank_txn['reference_number'] in erp_txn['reference']:
+            return 0.95, 'REFERENCE_NUMBER'
+
+        # Partial reference match
+        ref_words = bank_txn['reference_number'].split()
+        if any(word in erp_txn['reference'] for word in ref_words if len(word) > 3):
+            return 0.90, 'REFERENCE_PARTIAL'
+
+    return 0, None
+
+
+def rule_amount_range_party(bank_txn, erp_txn):
+    """Rule 6: Amount range + party (1% tolerance) - 85% confidence"""
+
+    tolerance = erp_txn['amount'] * 0.01
+    amount_diff = abs(bank_txn['amount'] - erp_txn['amount'])
+
+    if amount_diff <= tolerance:
+        bank_desc_norm = bank_txn['description_normalized']
+        erp_party_norm = normalize_text(erp_txn.get('party_name', ''))
+
+        if erp_party_norm and erp_party_norm in bank_desc_norm:
+            return 0.85, 'AMOUNT_RANGE_PARTY'
+
+    return 0, None
+
+
+# ========== UTILITY FUNCTIONS ==========
+
+def get_bank_account(bank_account_id):
+    """Get bank account"""
+    try:
+        paginator = s3_client.get_paginator('list_objects_v2')
+        prefix = 'master-data/bank-accounts/'
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if bank_account_id in obj['Key']:
+                    response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                    account = json.loads(response['Body'].read().decode('utf-8'))
+
+                    if account['bank_account_id'] == bank_account_id:
+                        return account
+
+        return None
+
+    except Exception as e:
+        print(f"Error getting bank account: {e}")
+        return None
+
+
+def get_unmatched_bank_transactions(bank_account_id, batch_id=None, period_start=None, period_end=None):
+    """Get unmatched bank transactions"""
+
+    transactions = []
+
+    try:
+        prefix = f"transactions/bank-transactions/{bank_account_id}/"
+        paginator = s3_client.get_paginator('list_objects_v2')
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                txn = json.loads(response['Body'].read().decode('utf-8'))
+
+                # Filter by batch
+                if batch_id and txn.get('import_batch_id') != batch_id:
+                    continue
+
+                # Filter by period
+                if period_start and txn['transaction_date'] < period_start:
+                    continue
+                if period_end and txn['transaction_date'] > period_end:
+                    continue
+
+                # Only unmatched
+                if txn.get('reconciliation_status') == STATUS_UNMATCHED:
+                    transactions.append(txn)
+
+    except Exception as e:
+        print(f"Error getting bank transactions: {e}")
+
+    return transactions
+
+
+def get_erp_transactions(organization_id, period_start=None, period_end=None):
+    """
+    Get ERP transactions (receipts, payments) for matching
+
+    Returns list of normalized transactions:
+    {
+        'transaction_id': 'rcpt-xxx',
+        'transaction_type': 'RECEIPT' or 'PAYMENT',
+        'date': '2025-10-29',
+        'amount': 5000.00,
+        'party_name': 'ACME Corp',
+        'reference': 'RCPT-2025-001',
+        'check_number': None
+    }
+    """
+
+    transactions = []
+
+    try:
+        # Get cash receipts
+        receipts = get_cash_receipts(organization_id, period_start, period_end)
+        for receipt in receipts:
+            transactions.append({
+                'transaction_id': receipt['receipt_id'],
+                'transaction_type': 'RECEIPT',
+                'date': receipt['receipt_date'],
+                'amount': float(receipt['receipt_amount']),
+                'party_name': receipt.get('customer', {}).get('customer_name', ''),
+                'reference': receipt['receipt_number'],
+                'check_number': receipt.get('check_number'),
+                'bank_matched': False
+            })
+
+        # Get vendor payments
+        payments = get_vendor_payments(organization_id, period_start, period_end)
+        for payment in payments:
+            transactions.append({
+                'transaction_id': payment['payment_id'],
+                'transaction_type': 'PAYMENT',
+                'date': payment['payment_date'],
+                'amount': float(payment['payment_amount']),
+                'party_name': payment.get('vendor', {}).get('vendor_name', ''),
+                'reference': payment['payment_number'],
+                'check_number': payment.get('reference_number'),
+                'bank_matched': False
+            })
+
+    except Exception as e:
+        print(f"Error getting ERP transactions: {e}")
+
+    return transactions
+
+
+def get_cash_receipts(organization_id, period_start, period_end):
+    """Get cash receipts from S3"""
+
+    receipts = []
+
+    try:
+        prefix = f"transactions/receipts/customer/{organization_id}/"
+        paginator = s3_client.get_paginator('list_objects_v2')
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                receipt = json.loads(response['Body'].read().decode('utf-8'))
+
+                # Filter by period
+                if period_start and receipt['receipt_date'] < period_start:
+                    continue
+                if period_end and receipt['receipt_date'] > period_end:
+                    continue
+
+                # Only cleared receipts
+                if receipt.get('status') == 'CLEARED':
+                    receipts.append(receipt)
+
+    except Exception as e:
+        print(f"Error getting receipts: {e}")
+
+    return receipts
+
+
+def get_vendor_payments(organization_id, period_start, period_end):
+    """Get vendor payments from S3"""
+
+    payments = []
+
+    try:
+        prefix = f"transactions/payments/vendor/{organization_id}/"
+        paginator = s3_client.get_paginator('list_objects_v2')
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                payment = json.loads(response['Body'].read().decode('utf-8'))
+
+                # Filter by period
+                if period_start and payment['payment_date'] < period_start:
+                    continue
+                if period_end and payment['payment_date'] > period_end:
+                    continue
+
+                # Only cleared payments
+                if payment.get('status') == 'CLEARED':
+                    payments.append(payment)
+
+    except Exception as e:
+        print(f"Error getting payments: {e}")
+
+    return payments
+
+
+def save_bank_transaction(transaction):
+    """Save bank transaction to S3"""
+
+    bank_account_id = transaction['bank_account_id']
+    txn_date = transaction['transaction_date']
+    yyyy, mm, dd = txn_date.split('-')
+
+    key = f"transactions/bank-transactions/{bank_account_id}/{yyyy}/{mm}/{transaction['bank_transaction_id']}.json"
+
+    s3_client.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(transaction, indent=2, default=str),
+        ContentType='application/json'
+    )
+
+
+def mark_erp_transaction_matched(erp_txn, bank_transaction_id):
+    """Mark ERP transaction as bank-matched (add to metadata)"""
+    # TODO: Update ERP transaction record to indicate it's been matched
+    # This prevents double-matching
+    pass
+
+
+def normalize_text(text):
+    """Normalize text for matching"""
+    if not text:
+        return ''
+    return text.lower().strip().replace(',', '').replace('.', '')
+
+
+def get_current_timestamp():
+    """Get current timestamp"""
+    return datetime.datetime.utcnow().isoformat() + 'Z'
+
+
+def error_response(status_code, message):
+    """Return error response"""
+    return {
+        'statusCode': status_code,
+        'body': json.dumps({
+            'error': message
+        })
+    }

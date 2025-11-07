@@ -1,0 +1,1 @@
+{"statusCode": 201, "body": "{\"message\": \"Customer created successfully\", \"customer_id\": \"cust-fd72086f-4c3\", \"customer_code\": \"CUST-MC-001\", \"customer_name\": \"Global Tech Inc USA\", \"status\": \"active\", \"s3_key\": \"master-data/customers/org-c3ba6548/CUST-MC-001.json\"}"}

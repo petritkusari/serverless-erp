@@ -1,0 +1,8 @@
+FUNCTION_NAME=asset_list
+RUNTIME=python3.10
+HANDLER=lambda_function.lambda_handler
+ROLE_ARN=arn:aws:iam::838559287915:role/FixedAssetLambdaRole
+TIMEOUT=60
+MEMORY=512
+REGION=eu-central-1
+BUCKET_NAME=erp-serv-acc-dev-europe-frankfurt

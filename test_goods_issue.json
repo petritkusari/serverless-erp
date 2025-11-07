@@ -1,0 +1,14 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "data": {
+    "issue_date": "2025-11-05",
+    "issue_type": "SALES",
+    "lines": [{
+      "line_number": 1,
+      "location_id": "loc-464f5f5c-337",
+      "product_id": "prd-073d4d435c65",
+      "quantity_issued": 2.0
+    }]
+  }
+}

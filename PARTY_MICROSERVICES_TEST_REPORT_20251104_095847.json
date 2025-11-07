@@ -1,0 +1,720 @@
+{
+  "timestamp": "2025-11-04T09:58:47.088013Z",
+  "total_tests": 7,
+  "passed": 6,
+  "failed": 0,
+  "skipped": 1,
+  "success_rate": "100.0%",
+  "test_results": [
+    {
+      "function": "party_statistics",
+      "success": true,
+      "status_code": 200,
+      "response": {
+        "statusCode": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "organization_id": "org-c3ba6548",
+            "total_parties": 10,
+            "active_parties": 10,
+            "inactive_parties": 0,
+            "by_type": {
+              "customer": 6,
+              "vendor": 5,
+              "logistics_partner": 3,
+              "patient": 1,
+              "drug_wholesaler": 2,
+              "PHARMACY": 1
+            }
+          },
+          "metadata": {
+            "timestamp": "2025-11-04T09:58:45.089574Z"
+          }
+        }
+      }
+    },
+    {
+      "function": "party_list",
+      "success": true,
+      "status_code": 200,
+      "response": {
+        "statusCode": 200,
+        "body": {
+          "ok": true,
+          "data": [
+            {
+              "party_id": "pty-d998b9adf223",
+              "organization_id": "org-c3ba6548",
+              "party_name": "EuroHealth Pharmacy Berlin",
+              "party_types": [
+                "PHARMACY"
+              ],
+              "codes": {
+                "PHARMACY_number": "PHAR-000001"
+              },
+              "attributes": {
+                "test_field": "Updated at 2025-11-04T09:58:01.119777Z",
+                "tested_by": "party_microservices_test"
+              },
+              "active": true,
+              "version": 2,
+              "created_at": "2025-10-20T09:04:56.103167Z",
+              "created_by": "admin@eurohealth.com",
+              "updated_at": "2025-11-04T09:58:01.527819Z",
+              "updated_by": "test-user"
+            },
+            {
+              "party_id": "pty-4ec92ca727df",
+              "organization_id": "org-c3ba6548",
+              "party_name": "MedSupply Deutschland GmbH",
+              "party_types": [
+                "vendor",
+                "drug_wholesaler"
+              ],
+              "codes": {
+                "vendor_number": "VEND-000005",
+                "drug_wholesaler_number": "DRUG-000002"
+              },
+              "attributes": {
+                "primary_email": "sales@medsupply.de",
+                "vendor_category": "pharmaceutical",
+                "_extra_unvalidated": {
+                  "dea_number": "DE-WS-2025-001"
+                }
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-19T11:00:51.223060Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-19T11:00:51.223060Z",
+              "updated_by": "admin@example.com"
+            },
+            {
+              "party_id": "pty-2dd358a46668",
+              "organization_id": "org-c3ba6548",
+              "party_name": "Max Mustermann",
+              "party_types": [
+                "patient"
+              ],
+              "codes": {
+                "patient_number": "PATI-000001"
+              },
+              "attributes": {
+                "primary_email": "max.mustermann@email.de",
+                "_extra_unvalidated": {
+                  "date_of_birth": "1985-03-15",
+                  "insurance_provider": "AOK Bayern",
+                  "insurance_number": "A123456789"
+                },
+                "primary_phone": "+49-30-123-4567"
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-19T11:00:21.363111Z",
+              "created_by": "pharmacist@example.com",
+              "updated_at": "2025-10-20T09:20:41.760241Z",
+              "updated_by": "pharmacist@example.com",
+              "addresses": [
+                {
+                  "address_id": "addr-home",
+                  "address_type": "primary",
+                  "address_line_1": "Hauptstra\u00dfe 123",
+                  "address_line_2": "Apt 4B",
+                  "city": "Berlin",
+                  "postal_code": "10115",
+                  "country": "DE",
+                  "is_primary_address": true
+                }
+              ],
+              "_extra_unvalidated": {
+                "emergency_contact": "Maria Mustermann",
+                "emergency_phone": "+49-30-123-9999"
+              }
+            },
+            {
+              "party_id": "pty-19c055c1f68a",
+              "organization_id": "org-c3ba6548",
+              "party_name": "HealthCare Supplies AG - Premium Partner",
+              "party_types": [
+                "customer",
+                "vendor",
+                "logistics_partner"
+              ],
+              "codes": {
+                "customer_number": "CUST-000006",
+                "vendor_number": "VEND-000004",
+                "logistics_partner_number": "LOGI-000003"
+              },
+              "attributes": {
+                "primary_email": "premium@healthcareag.de",
+                "customer_category": "corporate",
+                "vendor_category": "equipment",
+                "primary_phone": "+49-89-555-2000",
+                "website": "https://healthcareag.de",
+                "credit_limit": 150000,
+                "payment_terms_customer": "net_30",
+                "payment_terms_vendor": "2_10_net_30"
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-19T10:59:47.503446Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-20T09:20:18.040071Z",
+              "updated_by": "admin@example.com",
+              "_extra_unvalidated": {
+                "preferred_supplier": true,
+                "tier": "gold"
+              },
+              "contacts": [
+                {
+                  "contact_id": "cnt-001",
+                  "contact_name": "Klaus Schneider",
+                  "contact_title": "Sales Director",
+                  "contact_email": "klaus.schneider@healthcareag.de",
+                  "contact_phone": "+49-89-555-2001",
+                  "is_primary_contact": true
+                },
+                {
+                  "contact_id": "cnt-002",
+                  "contact_name": "Sarah Mueller",
+                  "contact_title": "Account Manager",
+                  "contact_email": "sarah.mueller@healthcareag.de",
+                  "contact_phone": "+49-89-555-2002",
+                  "is_primary_contact": false
+                }
+              ],
+              "addresses": [
+                {
+                  "address_id": "addr-001",
+                  "address_type": "billing",
+                  "address_line_1": "Leopoldstra\u00dfe 45",
+                  "city": "Munich",
+                  "postal_code": "80802",
+                  "country": "DE",
+                  "is_primary_address": true
+                },
+                {
+                  "address_id": "addr-002",
+                  "address_type": "shipping",
+                  "address_line_1": "Industriestra\u00dfe 12",
+                  "city": "Munich",
+                  "postal_code": "80805",
+                  "country": "DE",
+                  "is_primary_address": false
+                }
+              ]
+            },
+            {
+              "party_id": "pty-db67d6947a2f",
+              "organization_id": "org-c3ba6548",
+              "party_name": "Berlin Test Pharmacy",
+              "party_types": [
+                "customer"
+              ],
+              "codes": {
+                "customer_number": "CUST-000005"
+              },
+              "attributes": {
+                "primary_email": "test@berlinpharmacy.de",
+                "customer_category": "corporate"
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-19T10:59:07.385848Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-19T10:59:07.385848Z",
+              "updated_by": "admin@example.com",
+              "contacts": [
+                {
+                  "contact_name": "Dr. Maria Schmidt",
+                  "contact_email": "maria.schmidt@berlinpharmacy.de",
+                  "is_primary_contact": true
+                }
+              ],
+              "addresses": [
+                {
+                  "address_type": "billing",
+                  "address_line_1": "Kurf\u00fcrstendamm 101",
+                  "city": "Berlin",
+                  "postal_code": "10711",
+                  "country": "DE",
+                  "is_primary_address": true
+                }
+              ]
+            },
+            {
+              "party_id": "pty-f2ad9650a17f",
+              "organization_id": "org-c3ba6548",
+              "party_name": "EuroHealth GmbH \u2013 CE Operations",
+              "party_types": [
+                "customer",
+                "vendor",
+                "drug_wholesaler",
+                "logistics_partner"
+              ],
+              "codes": {
+                "customer_number": "CUST-000004",
+                "vendor_number": "VEND-000003",
+                "drug_wholesaler_number": "DRUG-000001",
+                "logistics_partner_number": "LOGI-000002"
+              },
+              "attributes": {
+                "primary_email": "ops@eurohealth.example",
+                "primary_phone": "+49-30-555-0100",
+                "website": "https://eurohealth.example",
+                "notes": "Key account; handles cold-chain orders.",
+                "tags": [
+                  "tier-1",
+                  "eu",
+                  "cold-chain"
+                ],
+                "customer_since": "2022-05-15",
+                "customer_category": "corporate",
+                "credit_limit": 300000,
+                "payment_terms_customer": "net_45",
+                "vendor_since": "2021-11-01",
+                "vendor_category": "equipment",
+                "payment_terms_vendor": "2_10_net_30",
+                "payment_terms_days": 30,
+                "is_1099_vendor": false,
+                "custom_text_1": "SAP Vendor Code #EH-4451 (rev2)",
+                "custom_integer_1": 5,
+                "_extra_unvalidated": {
+                  "gdp_certified": true,
+                  "gdp_certification_date": "2024-10-01",
+                  "gdp_certification_expiry": "2027-10-01",
+                  "cold_chain_certified": true
+                },
+                "preferred_wholesaler": true
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-17T12:08:01.840339Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-19T11:27:47.813743Z",
+              "updated_by": "test@example.com",
+              "contacts": [
+                {
+                  "contact_id": "c-01a9f9e2-7b26-4a7f-9b1c-111111111111",
+                  "contact_name": "Ingrid Bauer",
+                  "contact_title": "Director of Procurement",
+                  "contact_email": "ingrid.bauer@eurohealth.example",
+                  "is_primary_contact": true
+                },
+                {
+                  "contact_id": "c-03c9e2c1-7b26-4a7f-9b1c-333333333333",
+                  "contact_name": "Anna Vogel",
+                  "contact_title": "Compliance Officer",
+                  "contact_email": "anna.vogel@eurohealth.example"
+                }
+              ],
+              "addresses": [
+                {
+                  "address_id": "a-11b2c3d4-0000-0000-0000-aaaaaaaaaaaa",
+                  "address_type": "billing",
+                  "address_line_1": "Fasanenstra\u00dfe 12",
+                  "city": "Berlin",
+                  "postal_code": "10623",
+                  "country": "DE",
+                  "is_primary_address": true
+                }
+              ],
+              "bank_accounts": [
+                {
+                  "bank_account_id": "ba-33333333-3333-3333-3333-333333333333",
+                  "bank_name": "Deutsche Bank",
+                  "account_holder_name": "EuroHealth GmbH",
+                  "account_number": "DE-ENCRYPTED-9876543210",
+                  "iban": "DE12500105170648489890",
+                  "swift_code": "DEUTDEFF",
+                  "bank_account_type": "business_checking",
+                  "bank_account_currency": "EUR",
+                  "is_primary_bank_account": true
+                }
+              ]
+            },
+            {
+              "party_id": "pty-8e5cb3ec423e",
+              "organization_id": "org-c3ba6548",
+              "party_name": "EuroHealth GmbH",
+              "party_types": [
+                "customer"
+              ],
+              "codes": {
+                "customer_number": "CUST-000003"
+              },
+              "attributes": {
+                "notes": "new B2B customer"
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-17T12:04:32.103694Z",
+              "created_by": "admin",
+              "updated_at": "2025-10-19T11:16:15.375965Z",
+              "updated_by": "admin@example.com"
+            },
+            {
+              "party_id": "pty-73a177b3fa39",
+              "organization_id": "org-c3ba6548",
+              "party_name": "EuroHealth Group SE",
+              "party_types": [
+                "customer",
+                "vendor",
+                "logistics_partner"
+              ],
+              "codes": {
+                "customer_number": "CUST-000002",
+                "vendor_number": "VEND-000002",
+                "logistics_partner_number": "LOGI-000001"
+              },
+              "attributes": {
+                "_extra_unvalidated": {
+                  "party_name": "EuroHealth Group SE",
+                  "email": "ops@eurohealth.example",
+                  "phone": "+49-30-555-0100",
+                  "tax_id": "DE278945612",
+                  "vat_number": "DE278945612",
+                  "external_ref": "CRM-58921",
+                  "principal": "admin@example.com",
+                  "principal_role": "admin",
+                  "ip_address": "203.0.113.42",
+                  "payment_terms_days": 30,
+                  "credit_limit": 250000,
+                  "price_list": "PL-EU-STD",
+                  "account_manager": "ingrid.bauer",
+                  "supplier_code": "SUP-ehg-001",
+                  "bank_account_iban": "DE44500105175407324931",
+                  "bank_swift": "INGDDEFFXXX",
+                  "gdp_certified": true,
+                  "preferred_shipping": "DDP",
+                  "license_number": "LOG-DE-2025-0099",
+                  "hazmat_capable": true,
+                  "cold_chain_supported": true,
+                  "service_regions": [
+                    "DE",
+                    "AT",
+                    "NL",
+                    "BE",
+                    "LU",
+                    "CZ",
+                    "PL"
+                  ],
+                  "contacts": [
+                    {
+                      "type": "billing",
+                      "name": "Ingrid Bauer",
+                      "email": "billing@eurohealth.example",
+                      "phone": "+49-30-555-0101"
+                    },
+                    {
+                      "type": "logistics",
+                      "name": "Marco Klein",
+                      "email": "logistics@eurohealth.example"
+                    },
+                    {
+                      "type": "ap",
+                      "name": "AP Desk",
+                      "email": "ap@eurohealth.example"
+                    }
+                  ],
+                  "addresses": [
+                    {
+                      "type": "billing",
+                      "line1": "Fasanenstra\u00dfe 12",
+                      "city": "Berlin",
+                      "postal_code": "10623",
+                      "country": "DE"
+                    },
+                    {
+                      "type": "shipping",
+                      "line1": "ColdHub 3, Dock B",
+                      "city": "Leipzig",
+                      "postal_code": "04109",
+                      "country": "DE"
+                    },
+                    {
+                      "type": "returns",
+                      "line1": "Rue du Midi 22",
+                      "city": "Bruxelles",
+                      "postal_code": "1000",
+                      "country": "BE"
+                    }
+                  ]
+                }
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-16T19:01:58.103588Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-19T10:51:33.814069Z",
+              "updated_by": "admin@example.com"
+            },
+            {
+              "party_id": "pty-e2078465e674",
+              "organization_id": "org-c3ba6548",
+              "party_name": "MedSupply Europe BV",
+              "party_types": [
+                "vendor"
+              ],
+              "codes": {
+                "vendor_number": "VEND-000001"
+              },
+              "attributes": {
+                "_extra_unvalidated": {
+                  "party_name": "MedSupply Europe BV",
+                  "email": "sales@medsupply.example",
+                  "phone": "+31-20-5550000",
+                  "vat_number": "NL123456789B01",
+                  "principal": "admin@example.com",
+                  "principal_role": "admin",
+                  "ip_address": "203.0.113.11",
+                  "contacts": [
+                    {
+                      "type": "account_manager",
+                      "name": "Jeroen Visser",
+                      "email": "jeroen.visser@example.com"
+                    }
+                  ],
+                  "addresses": [
+                    {
+                      "type": "main",
+                      "line1": "Keizersgracht 1",
+                      "city": "Amsterdam",
+                      "postal_code": "1015",
+                      "country": "NL"
+                    }
+                  ]
+                }
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-16T18:53:59.726447Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-16T18:53:59.726447Z",
+              "updated_by": "admin@example.com"
+            },
+            {
+              "party_id": "pty-44e7a0511b63",
+              "organization_id": "org-c3ba6548",
+              "party_name": "ACME Berlin GmbH",
+              "party_types": [
+                "customer"
+              ],
+              "codes": {
+                "customer_number": "CUST-000001"
+              },
+              "attributes": {
+                "_extra_unvalidated": {
+                  "party_name": "ACME Berlin GmbH",
+                  "email": "orders@acme-berlin.example",
+                  "phone": "+49-30-1234567",
+                  "tax_id": "DE123456789",
+                  "principal": "admin@example.com",
+                  "principal_role": "admin",
+                  "ip_address": "203.0.113.10",
+                  "contacts": [
+                    {
+                      "type": "billing",
+                      "name": "Ingrid Bauer",
+                      "email": "ingrid.bauer@example.com",
+                      "phone": "+49-30-1234568"
+                    }
+                  ],
+                  "addresses": [
+                    {
+                      "type": "billing",
+                      "line1": "Friedrichstr. 10",
+                      "city": "Berlin",
+                      "postal_code": "10117",
+                      "country": "DE"
+                    }
+                  ]
+                }
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-16T18:53:09.486642Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-16T18:53:09.486642Z",
+              "updated_by": "admin@example.com"
+            }
+          ],
+          "pagination": {
+            "page": 1,
+            "page_size": 10,
+            "count": 10,
+            "total_count": 10,
+            "total_pages": 1,
+            "has_more": false
+          },
+          "metadata": {
+            "timestamp": "2025-11-04T09:58:45.678473Z",
+            "filters_applied": {
+              "active_only": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "function": "party_get",
+      "success": true,
+      "status_code": 200,
+      "response": {
+        "statusCode": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "party_id": "pty-d998b9adf223",
+            "organization_id": "org-c3ba6548",
+            "party_name": "EuroHealth Pharmacy Berlin",
+            "party_types": [
+              "PHARMACY"
+            ],
+            "codes": {
+              "PHARMACY_number": "PHAR-000001"
+            },
+            "attributes": {
+              "test_field": "Updated at 2025-11-04T09:58:01.119777Z",
+              "tested_by": "party_microservices_test"
+            },
+            "active": true,
+            "version": 2,
+            "created_at": "2025-10-20T09:04:56.103167Z",
+            "created_by": "admin@eurohealth.com",
+            "updated_at": "2025-11-04T09:58:01.527819Z",
+            "updated_by": "test-user"
+          },
+          "metadata": {
+            "timestamp": "2025-11-04T09:58:45.843757Z",
+            "s3_key": "master-data/parties/org-c3ba6548/pty-d998b9adf223.json"
+          }
+        }
+      }
+    },
+    {
+      "function": "party_get_by_code",
+      "success": true,
+      "status_code": 200,
+      "response": {
+        "statusCode": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "party_id": "pty-d998b9adf223",
+            "organization_id": "org-c3ba6548",
+            "party_name": "EuroHealth Pharmacy Berlin",
+            "party_types": [
+              "PHARMACY"
+            ],
+            "codes": {
+              "PHARMACY_number": "PHAR-000001"
+            },
+            "attributes": {
+              "test_field": "Updated at 2025-11-04T09:58:01.119777Z",
+              "tested_by": "party_microservices_test"
+            },
+            "active": true,
+            "version": 2,
+            "created_at": "2025-10-20T09:04:56.103167Z",
+            "created_by": "admin@eurohealth.com",
+            "updated_at": "2025-11-04T09:58:01.527819Z",
+            "updated_by": "test-user"
+          },
+          "metadata": {
+            "timestamp": "2025-11-04T09:58:46.018603Z",
+            "lookup_method": "direct",
+            "s3_key": "master-data/parties/org-c3ba6548/pty-d998b9adf223.json"
+          }
+        }
+      }
+    },
+    {
+      "function": "party_search",
+      "success": true,
+      "status_code": 200,
+      "response": {
+        "statusCode": 200,
+        "body": {
+          "ok": true,
+          "data": [
+            {
+              "party_id": "pty-db67d6947a2f",
+              "organization_id": "org-c3ba6548",
+              "party_name": "Berlin Test Pharmacy",
+              "party_types": [
+                "customer"
+              ],
+              "codes": {
+                "customer_number": "CUST-000005"
+              },
+              "attributes": {
+                "primary_email": "test@berlinpharmacy.de",
+                "customer_category": "corporate"
+              },
+              "active": true,
+              "version": 1,
+              "created_at": "2025-10-19T10:59:07.385848Z",
+              "created_by": "admin@example.com",
+              "updated_at": "2025-10-19T10:59:07.385848Z",
+              "updated_by": "admin@example.com",
+              "contacts": [
+                {
+                  "contact_name": "Dr. Maria Schmidt",
+                  "contact_email": "maria.schmidt@berlinpharmacy.de",
+                  "is_primary_contact": true
+                }
+              ],
+              "addresses": [
+                {
+                  "address_type": "billing",
+                  "address_line_1": "Kurf\u00fcrstendamm 101",
+                  "city": "Berlin",
+                  "postal_code": "10711",
+                  "country": "DE",
+                  "is_primary_address": true
+                }
+              ]
+            }
+          ],
+          "metadata": {
+            "timestamp": "2025-11-04T09:58:46.364137Z",
+            "match_count": 1,
+            "search_term": "test",
+            "fields_searched": [
+              "party_name",
+              "attributes.primary_email"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "function": "party_update",
+      "success": true,
+      "status_code": 200,
+      "response": {
+        "statusCode": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "party_id": "pty-d998b9adf223",
+            "version": 3,
+            "updated_at": "2025-11-04T09:58:46.486902Z"
+          },
+          "metadata": {
+            "timestamp": "2025-11-04T09:58:46.596935Z",
+            "message": "Party updated successfully"
+          }
+        }
+      }
+    },
+    {
+      "function": "party_delete",
+      "success": null,
+      "skipped": true,
+      "reason": "Preserving production data"
+    }
+  ]
+}

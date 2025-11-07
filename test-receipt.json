@@ -1,0 +1,16 @@
+{
+  "operation": "receipt",
+  "data": {
+    "location_id": "loc-fd923f102aeb",
+    "product_id": "prd-test-layers-001",
+    "quantity": 50,
+    "cost_per_unit": 10.00,
+    "batch_info": {
+      "batch_number": "BATCH-LAYERS-001",
+      "expiry_date": "2026-12-31"
+    }
+  },
+  "user_context": {
+    "user_id": "test-user"
+  }
+}

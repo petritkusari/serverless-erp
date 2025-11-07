@@ -1,0 +1,11 @@
+{
+  "organization_id": "org-c3ba6548",
+  "account_code": "1650",
+  "account_name": "Accumulated Depreciation - Computer Equipment",
+  "account_type": "Asset",
+  "normal_balance": "Credit",
+  "is_active": true,
+  "is_system_account": false,
+  "description": "Contra-asset account for accumulated depreciation on computer equipment",
+  "currency_code": "EUR"
+}

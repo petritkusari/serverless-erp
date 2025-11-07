@@ -1,0 +1,296 @@
+import json, os, boto3, datetime
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- UTILS ----------
+def _iso():
+    return datetime.datetime.utcnow().isoformat() + "Z"
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def list_s3_objects(prefix):
+    """List all objects with a given prefix"""
+    objects = []
+    paginator = s3.get_paginator('list_objects_v2')
+
+    try:
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+        for page in pages:
+            if 'Contents' in page:
+                objects.extend(page['Contents'])
+    except ClientError:
+        return []
+
+    return objects
+
+def get_all_customers(org_id):
+    """Get all active customers"""
+    prefix = f"master-data/customers/{org_id}/"
+    objects = list_s3_objects(prefix)
+
+    customers = []
+    for obj in objects:
+        if obj['Key'].endswith('.json'):
+            customer = _get_json(obj['Key'])
+            if customer and customer.get("status") == "active":
+                customers.append(customer)
+
+    return customers
+
+def get_open_invoices(org_id, customer_code):
+    """Get all open and partial invoices for a customer"""
+    # Get from index
+    prefix = f"indexes/invoices-by-customer/{org_id}/{customer_code}/"
+    objects = list_s3_objects(prefix)
+
+    invoices = []
+    for obj in objects:
+        if obj['Key'].endswith('.json'):
+            # Get full invoice
+            index_data = _get_json(obj['Key'])
+            if index_data:
+                invoice_id = index_data.get("invoice_id")
+                invoice_date = index_data.get("invoice_date")
+                if invoice_id and invoice_date:
+                    yyyy, mm, dd = invoice_date.split('-')
+                    invoice_key = f"transactions/invoices/sales/{org_id}/{yyyy}/{mm}/{invoice_id}.json"
+                    invoice = _get_json(invoice_key)
+                    if invoice and invoice.get("status") in ("open", "partial"):
+                        invoices.append(invoice)
+
+    return invoices
+
+def calculate_days_outstanding(invoice_date, as_of_date):
+    """Calculate days between invoice date and as_of_date"""
+    invoice_dt = datetime.datetime.strptime(invoice_date, "%Y-%m-%d")
+    as_of_dt = datetime.datetime.strptime(as_of_date, "%Y-%m-%d")
+    delta = as_of_dt - invoice_dt
+    return delta.days
+
+def determine_aging_bucket(days_outstanding):
+    """Determine which aging bucket an invoice falls into"""
+    if days_outstanding <= 0:
+        return "current"
+    elif days_outstanding <= 30:
+        return "days_1_30"
+    elif days_outstanding <= 60:
+        return "days_31_60"
+    elif days_outstanding <= 90:
+        return "days_61_90"
+    else:
+        return "days_over_90"
+
+def calculate_customer_aging(customer, invoices, as_of_date):
+    """Calculate aging for a single customer"""
+    aging = {
+        "customer_code": customer["customer_code"],
+        "customer_name": customer["customer_name"],
+        "total_outstanding": 0.0,
+        "current": 0.0,
+        "days_1_30": 0.0,
+        "days_31_60": 0.0,
+        "days_61_90": 0.0,
+        "days_over_90": 0.0,
+        "invoices": []
+    }
+
+    for invoice in invoices:
+        balance_due = invoice["totals"]["balance_due"]
+        if balance_due <= 0:
+            continue
+
+        days_outstanding = calculate_days_outstanding(invoice["invoice_date"], as_of_date)
+        bucket = determine_aging_bucket(days_outstanding)
+
+        # Add to bucket
+        aging[bucket] += balance_due
+        aging["total_outstanding"] += balance_due
+
+        # Track invoice detail
+        aging["invoices"].append({
+            "invoice_number": invoice["invoice_number"],
+            "invoice_date": invoice["invoice_date"],
+            "due_date": invoice["due_date"],
+            "days_outstanding": days_outstanding,
+            "amount": balance_due,
+            "bucket": bucket
+        })
+
+    # Round all amounts
+    for key in ["total_outstanding", "current", "days_1_30", "days_31_60", "days_61_90", "days_over_90"]:
+        aging[key] = round(aging[key], 2)
+
+    return aging
+
+def calculate_summary(customers_aging):
+    """Calculate summary totals across all customers"""
+    summary = {
+        "total_outstanding": 0.0,
+        "current": 0.0,
+        "days_1_30": 0.0,
+        "days_31_60": 0.0,
+        "days_61_90": 0.0,
+        "days_over_90": 0.0
+    }
+
+    for customer_aging in customers_aging:
+        for key in summary.keys():
+            summary[key] += customer_aging[key]
+
+    # Round all amounts
+    for key in summary.keys():
+        summary[key] = round(summary[key], 2)
+
+    return summary
+
+def lambda_handler(event, context):
+    """
+    Generate AR aging report
+
+    Expected input:
+    {
+        "organization_id": "org-c3ba6548",
+        "as_of_date": "2025-10-27",  # Optional, defaults to today
+        "save_report": true           # Optional, save to S3
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        org_id = payload.get("organization_id")
+        if not org_id:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "organization_id is required"})
+            }
+
+        # Get as_of_date (default to today)
+        as_of_date = payload.get("as_of_date", datetime.date.today().isoformat())
+        save_report = payload.get("save_report", False)
+
+        # Get all customers
+        customers = get_all_customers(org_id)
+
+        if not customers:
+            return {
+                "statusCode": 200,
+                "body": json.dumps({
+                    "message": "No customers found",
+                    "organization_id": org_id,
+                    "as_of_date": as_of_date,
+                    "summary": {
+                        "total_outstanding": 0.0,
+                        "current": 0.0,
+                        "days_1_30": 0.0,
+                        "days_31_60": 0.0,
+                        "days_61_90": 0.0,
+                        "days_over_90": 0.0
+                    },
+                    "customers": []
+                })
+            }
+
+        # Calculate aging for each customer
+        customers_aging = []
+        for customer in customers:
+            invoices = get_open_invoices(org_id, customer["customer_code"])
+            if invoices:  # Only include customers with open invoices
+                customer_aging = calculate_customer_aging(customer, invoices, as_of_date)
+                if customer_aging["total_outstanding"] > 0:
+                    customers_aging.append(customer_aging)
+
+        # Sort by total outstanding (highest first)
+        customers_aging.sort(key=lambda x: x["total_outstanding"], reverse=True)
+
+        # Calculate summary
+        summary = calculate_summary(customers_aging)
+
+        # Build report
+        report = {
+            "report_type": "ar_aging",
+            "organization_id": org_id,
+            "as_of_date": as_of_date,
+            "generated_at": _iso(),
+            "summary": summary,
+            "customer_count": len(customers_aging),
+            "customers": customers_aging
+        }
+
+        # Save report to S3 if requested
+        report_key = None
+        if save_report:
+            report_key = f"reports/ar-aging/{org_id}/{as_of_date}.json"
+            _put_json(report_key, report)
+
+        # Success response
+        return {
+            "statusCode": 200,
+            "body": json.dumps({
+                "message": "AR aging report generated successfully",
+                "organization_id": org_id,
+                "as_of_date": as_of_date,
+                "summary": summary,
+                "customer_count": len(customers_aging),
+                "customers": customers_aging,
+                "report_saved": save_report,
+                "s3_key": report_key
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

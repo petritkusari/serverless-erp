@@ -1,0 +1,8 @@
+{
+  "operation": "get",
+  "organization_id": "org-c3ba6548",
+  "location_id": "loc-8cf2cfcb-e53",
+  "user_context": {
+    "user_id": "xray-test-user"
+  }
+}

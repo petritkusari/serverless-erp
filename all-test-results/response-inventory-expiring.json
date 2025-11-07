@@ -1,0 +1,1 @@
+{"statusCode": 200, "body": "{\"expiring_products\": [], \"days\": 90, \"cutoff_date\": \"2026-02-01T14:18:16.257099+00:00\", \"note\": \"Full scan implementation pending - would scan all inventory balances\"}", "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}}

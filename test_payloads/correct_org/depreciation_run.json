@@ -1,0 +1,7 @@
+{
+  "organization_id": "org-c3ba6548",
+  "period": "2025-10",
+  "books": ["BOOK", "TAX"],
+  "create_journal_entries": true,
+  "user_id": "admin"
+}

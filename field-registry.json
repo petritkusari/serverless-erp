@@ -1,0 +1,103 @@
+{
+  "fields": [
+    {
+      "id": "party_name",
+      "label": "Party Name",
+      "type": "text",
+      "required": true,
+      "industries": ["*"],
+      "party_types": ["*"],
+      "source": "input"
+    },
+    {
+      "id": "party_code",
+      "label": "Party Code",
+      "type": "text",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["*"],
+      "source": "system"
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "type": "email",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["*"],
+      "source": "input"
+    },
+    {
+      "id": "phone",
+      "label": "Phone",
+      "type": "phone",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["*"],
+      "source": "input"
+    },
+    {
+      "id": "address",
+      "label": "Address",
+      "type": "text",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["*"],
+      "source": "input"
+    },
+    {
+      "id": "tax_id",
+      "label": "Tax ID",
+      "type": "text",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["customer", "vendor"],
+      "source": "input"
+    },
+    {
+      "id": "contact_name",
+      "label": "Contact Name",
+      "type": "text",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["*"],
+      "source": "input"
+    },
+    {
+      "id": "customer_number",
+      "label": "Customer Number",
+      "type": "text",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["customer"],
+      "source": "system"
+    },
+    {
+      "id": "vendor_number",
+      "label": "Vendor Number",
+      "type": "text",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["vendor"],
+      "source": "system"
+    },
+    {
+      "id": "credit_limit",
+      "label": "Credit Limit",
+      "type": "number",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["customer"],
+      "source": "input"
+    },
+    {
+      "id": "payment_terms",
+      "label": "Payment Terms",
+      "type": "text",
+      "required": false,
+      "industries": ["*"],
+      "party_types": ["customer", "vendor"],
+      "source": "input"
+    }
+  ]
+}

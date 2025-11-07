@@ -1,0 +1,9 @@
+{
+  "operation": "SET_RATE",
+  "from_currency": "USD",
+  "to_currency": "EUR",
+  "rate_date": "2025-01-15",
+  "exchange_rate": 0.92,
+  "rate_source": "MANUAL",
+  "user_id": "admin"
+}

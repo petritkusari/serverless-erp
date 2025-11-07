@@ -1,0 +1,1 @@
+{"errorMessage": "Syntax error in module 'lambda_function': expected an indented block after function definition on line 162 (lambda_function.py, line 163)", "errorType": "Runtime.UserCodeSyntaxError", "requestId": "", "stackTrace": ["  File \"/var/task/lambda_function.py\" Line 163\n        \"\"\"Create new product\"\"\"\n"]}

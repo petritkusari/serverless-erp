@@ -1,0 +1,1 @@
+{"statusCode": 200, "body": "{\"report_type\": \"Income Statement\", \"report_currency\": \"EUR\", \"from_date\": \"2025-10-01\", \"to_date\": \"2025-10-30\", \"revenue\": {\"accounts\": [], \"total\": 0}, \"expenses\": {\"accounts\": [], \"total\": 0}, \"net_income\": 0}"}

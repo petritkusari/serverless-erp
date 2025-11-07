@@ -1,0 +1,99 @@
+===========================================
+S3 BUCKET SUMMARY
+===========================================
+Bucket Name: erp-serv-acc-dev-europe-frankfurt
+Region: eu-central-1
+Export Date: $(date)
+
+FOLDER STRUCTURE OVERVIEW:
+--------------------------
+audit-logs/2025/10/16/OrganizationCreated/org-c3ba6548
+audit-logs/2025/10/16/PartyCreated/org-c3ba6548/pty-44e7a0511b63
+audit-logs/2025/10/16/PartyCreated/org-c3ba6548/pty-73a177b3fa39
+audit-logs/2025/10/16/PartyCreated/org-c3ba6548/pty-e2078465e674
+audit-logs/2025/10/16/ProductCreated/org-123
+audit-logs/2025/10/16/ProductVariantCreated/org-123
+audit-logs/2025/10/17/PartyCreated/org-c3ba6548/pty-8e5cb3ec423e
+audit-logs/2025/10/17/PartyCreated/org-c3ba6548/pty-f2ad9650a17f
+audit-logs/2025/10/17/PartyUpdated/org-c3ba6548/pty-f2ad9650a17f
+audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-19c055c1f68a
+audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-2dd358a46668
+audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-4ec92ca727df
+audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-db67d6947a2f
+audit-logs/2025/10/19/PartyUpdated/org-c3ba6548/pty-73a177b3fa39
+audit-logs/2025/10/19/PartyUpdated/org-c3ba6548/pty-8e5cb3ec423e
+audit-logs/2025/10/19/PartyUpdated/org-c3ba6548/pty-f2ad9650a17f
+audit-logs/2025/10/20/LocationCreated/org-c3ba6548
+audit-logs/2025/10/20/PartyCreated/org-c3ba6548/pty-d998b9adf223
+audit-logs/2025/10/20/PartyUpdated/org-c3ba6548/pty-19c055c1f68a
+audit-logs/2025/10/20/PartyUpdated/org-c3ba6548/pty-2dd358a46668
+audit-logs/2025/10/20/ProductCreated/org-c3ba6548
+audit-logs/2025/10/20/ProductVariantCreated/org-c3ba6548
+audit-logs/2025/10/24
+indexes/locations-by-code/org-c3ba6548
+indexes/locations-by-type/org-c3ba6548/Warehouse
+indexes/organizations/by-country/DE
+indexes/organizations/by-created/2025/10/16
+indexes/organizations/by-id
+indexes/organizations/by-name
+indexes/parties-by-code/org-c3ba6548
+indexes/parties-by-name/org-c3ba6548
+indexes/parties-by-type/org-c3ba6548/customer
+indexes/parties-by-type/org-c3ba6548/drug_wholesaler
+indexes/parties-by-type/org-c3ba6548/logistics_partner
+indexes/parties-by-type/org-c3ba6548/patient
+indexes/parties-by-type/org-c3ba6548/PHARMACY
+indexes/parties-by-type/org-c3ba6548/vendor
+indexes/products-by-attribute/org-123/color/RED
+indexes/products-by-attribute/org-123/fit/REGULAR
+indexes/products-by-attribute/org-123/size/M
+indexes/products-by-attribute/org-c3ba6548/color/Black
+indexes/products-by-attribute/org-c3ba6548/size/M
+indexes/products-by-barcode/org-123
+indexes/products-by-barcode/org-c3ba6548
+indexes/products-by-name/org-123
+indexes/products-by-name/org-c3ba6548
+indexes/products-by-sku/org-123
+indexes/products-by-sku/org-c3ba6548
+indexes/products-by-type/org-123/SERVICE
+indexes/products-by-type/org-123/VARIANT_CHILD
+indexes/products-by-type/org-123/VARIANT_PARENT
+indexes/products-by-type/org-c3ba6548/STANDARD
+indexes/products-by-type/org-c3ba6548/VARIANT_CHILD
+indexes/products-by-type/org-c3ba6548/VARIANT_PARENT
+industry-templates
+inventory/balances/org-c3ba6548/loc-464f5f5c-337
+inventory/balances/org-c3ba6548/loc-7cef5bb3-91b
+inventory/balances/org-c3ba6548/loc-8575daeb-b1e
+inventory/balances/org-c3ba6548/loc-e95c07f0-af1
+inventory/counts/org-c3ba6548/2025/10/23
+inventory/transactions/org-c3ba6548/2025/10/21
+inventory/transactions/org-c3ba6548/2025/10/23
+inventory/transactions/org-c3ba6548/2025/10/24
+master-data/locations/org-c3ba6548
+master-data/parties/org-c3ba6548
+master-data/products/org-123
+master-data/products/org-c3ba6548
+organization-config/org-c3ba6548
+org-c3ba6548/audit-logs/2025/10/21
+org-c3ba6548/audit-logs/2025/10/23
+org-c3ba6548/transactions/journal-entries/2025/10/23
+sequences/org-c3ba6548/party-numbers/customer
+sequences/org-c3ba6548/party-numbers/drug_wholesaler
+sequences/org-c3ba6548/party-numbers/logistics_partner
+sequences/org-c3ba6548/party-numbers/patient
+sequences/org-c3ba6548/party-numbers/PHARMACY
+sequences/org-c3ba6548/party-numbers/vendor
+system-config
+
+OBJECT COUNT BY CATEGORY:
+-------------------------
+     91 indexes
+     51 audit-logs
+     40 inventory
+     23 master-data
+     17 org-c3ba6548
+      6 sequences
+      5 industry-templates
+      3 system-config
+      2 organization-config

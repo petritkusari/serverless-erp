@@ -1,0 +1,363 @@
+import boto3
+from aws_xray_sdk.core import xray_recorder
+from aws_xray_sdk.core import patch_all
+
+# Patch AWS SDK calls for X-Ray tracing
+patch_all()
+
+import json, os, uuid, datetime, boto3
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+ACCOUNT_TYPES = {"Asset", "Liability", "Equity", "Revenue", "Expense"}
+NORMAL_BALANCE_MAP = {
+    "Asset": "Debit",
+    "Liability": "Credit",
+    "Equity": "Credit",
+    "Revenue": "Credit",
+    "Expense": "Debit"
+}
+MAX_HIERARCHY_LEVEL = 5
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + "Z"
+
+def _ymd():
+    t = _now()
+    return t.strftime("%Y"), t.strftime("%m"), t.strftime("%d")
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def _safe_head(key):
+    """Check if S3 object exists"""
+    try:
+        return s3.head_object(Bucket=BUCKET, Key=key)
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def validate_account_code(account_code):
+    """Validate account code format"""
+    if not account_code or not isinstance(account_code, str):
+        return False, "account_code must be a non-empty string"
+
+    if len(account_code) > 20:
+        return False, "account_code cannot exceed 20 characters"
+
+    # Allow alphanumeric and hyphen only
+    import re
+from s3_paths import get_account_path
+    if not re.match(r'^[A-Za-z0-9\-]+$', account_code):
+        return False, "account_code can only contain alphanumeric characters and hyphens"
+
+    return True, None
+
+def validate_required_fields(payload):
+    """Validate required fields are present"""
+    required = ["organization_id", "account_code", "account_name", "account_type"]
+    missing = [f for f in required if f not in payload or not payload[f]]
+
+    if missing:
+        return False, f"Missing required fields: {', '.join(missing)}"
+
+    return True, None
+
+def validate_account_type(account_type):
+    """Validate account type is valid"""
+    if account_type not in ACCOUNT_TYPES:
+        return False, f"account_type must be one of: {', '.join(ACCOUNT_TYPES)}"
+    return True, None
+
+def get_parent_account(org_id, parent_code):
+    """Retrieve parent account if specified"""
+    if not parent_code:
+        return None
+
+    parent_key = f"master-data/accounts/{org_id}/{parent_code}.json"
+    parent_data = _get_json(parent_key)
+
+    if not parent_data:
+        raise ValueError(f"Parent account '{parent_code}' not found")
+
+    if not parent_data.get("is_active", True):
+        raise ValueError(f"Parent account '{parent_code}' is inactive")
+
+    return parent_data
+
+def determine_hierarchy_level(parent_account):
+    """Calculate hierarchy level based on parent"""
+    if not parent_account:
+        return 1
+
+    parent_level = parent_account.get("level", 1)
+    child_level = parent_level + 1
+
+    if child_level > MAX_HIERARCHY_LEVEL:
+        raise ValueError(f"Maximum hierarchy depth of {MAX_HIERARCHY_LEVEL} exceeded")
+
+    return child_level
+
+def create_account_record(payload, account_id, parent_account, level):
+    """Build the account JSON record"""
+    org_id = payload["organization_id"]
+    account_type = payload["account_type"]
+
+    # Determine normal balance based on account type
+    normal_balance = NORMAL_BALANCE_MAP[account_type]
+
+    record = {
+        "account_id": account_id,
+        "organization_id": org_id,
+        "account_code": payload["account_code"],
+        "account_name": payload["account_name"],
+        "account_type": account_type,
+        "account_subtype": payload.get("account_subtype", ""),
+        "normal_balance": normal_balance,
+        "level": level,
+        "parent_account_code": payload.get("parent_account_code"),
+        "parent_account_id": parent_account.get("account_id") if parent_account else None,
+        "description": payload.get("description", ""),
+        "is_active": True,
+        "is_system_account": False,
+        "allow_manual_entries": payload.get("allow_manual_entries", True),
+        "currency_code": payload.get("currency_code", "EUR"),
+        "supports_multi_currency": payload.get("supports_multi_currency", False),
+
+        "balance": {
+            "debit_balance": 0.00,
+            "credit_balance": 0.00,
+            "net_balance": 0.00,
+            "last_updated": _iso()
+        },
+
+        "metadata": {
+            "created_by": payload.get("user_id", "system"),
+            "created_at": _iso(),
+            "updated_by": payload.get("user_id", "system"),
+            "updated_at": _iso(),
+            "version": 1
+        },
+
+        "tags": payload.get("tags", []),
+        "custom_fields": payload.get("custom_fields", {})
+    }
+
+    return record
+
+def create_indexes(org_id, account_code, account_id, account_type, parent_code):
+    """Create index files for fast lookups"""
+    index_data = {
+        "account_id": account_id,
+        "account_code": account_code
+    }
+
+    # Index by type
+    type_index_key = f"indexes/accounts-by-type/{org_id}/{account_type}/{account_code}.json"
+    _put_json(type_index_key, index_data)
+
+    # Index by status (active)
+    status_index_key = f"indexes/accounts-by-status/{org_id}/active/{account_code}.json"
+    _put_json(status_index_key, index_data)
+
+    # Index by parent (if has parent)
+    if parent_code:
+        parent_index_key = f"indexes/accounts-by-parent/{org_id}/{parent_code}/{account_code}.json"
+        _put_json(parent_index_key, index_data)
+
+def create_audit_log(org_id, account_code, account_id, user_id):
+    """Create audit log entry for account creation"""
+    yyyy, mm, dd = _ymd()
+
+    audit_data = {
+        "event_type": "AccountCreated",
+        "timestamp": _iso(),
+        "organization_id": org_id,
+        "account_id": account_id,
+        "account_code": account_code,
+        "user_id": user_id,
+        "event_id": str(uuid.uuid4())[:8]
+    }
+
+    audit_key = f"audit-logs/{yyyy}/{mm}/{dd}/AccountCreated/{org_id}/{audit_data['event_id']}.json"
+    _put_json(audit_key, audit_data)
+
+@xray_recorder.capture("lambda_handler")
+def lambda_handler(event, context):
+    """
+    Create a new GL account
+
+    Expected input:
+    {
+        "organization_id": "org-c3ba6548",
+        "account_code": "1110",
+        "account_name": "Petty Cash",
+        "account_type": "Asset",
+        "account_subtype": "Current Asset",
+        "parent_account_code": "1000",
+        "description": "Small cash on hand for minor expenses",
+        "currency_code": "EUR",
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        valid, error = validate_required_fields(payload)
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        org_id = payload["organization_id"]
+        account_code = payload["account_code"]
+        account_type = payload["account_type"]
+        parent_code = payload.get("parent_account_code")
+
+        # Validate account code format
+        valid, error = validate_account_code(account_code)
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Validate account type
+        valid, error = validate_account_type(account_type)
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Check if organization exists
+        org_key = f"organization-config/{org_id}/organization.json"
+        if not _safe_head(org_key):
+            return {
+                "statusCode": 404,
+                "body": json.dumps({"error": f"Organization '{org_id}' not found"})
+            }
+
+        # Check if account code already exists
+        account_key = f"master-data/accounts/{org_id}/{account_code}.json"
+        if _safe_head(account_key):
+            return {
+                "statusCode": 409,
+                "body": json.dumps({"error": f"Account code '{account_code}' already exists"})
+            }
+
+        # Get parent account if specified
+        parent_account = None
+        if parent_code:
+            try:
+                parent_account = get_parent_account(org_id, parent_code)
+            except ValueError as e:
+                return {
+                    "statusCode": 400,
+                    "body": json.dumps({"error": str(e)})
+                }
+
+        # Determine hierarchy level
+        try:
+            level = determine_hierarchy_level(parent_account)
+        except ValueError as e:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": str(e)})
+            }
+
+        # Generate account ID
+        account_id = f"acc-{str(uuid.uuid4())[:12]}"
+
+        # Create account record
+        account_record = create_account_record(
+            payload, account_id, parent_account, level
+        )
+
+        # Write account to S3
+        _put_json(account_key, account_record)
+
+        # Create indexes
+        create_indexes(org_id, account_code, account_id, account_type, parent_code)
+
+        # Create audit log
+        user_id = payload.get("user_id", "system")
+        create_audit_log(org_id, account_code, account_id, user_id)
+
+        # Success response
+        return {
+            "statusCode": 201,
+            "body": json.dumps({
+                "message": "Account created successfully",
+                "account_id": account_id,
+                "account_code": account_code,
+                "account_type": account_type,
+                "normal_balance": account_record["normal_balance"],
+                "level": level,
+                "s3_key": account_key
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

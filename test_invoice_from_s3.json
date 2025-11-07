@@ -1,0 +1,94 @@
+{
+  "invoice_id": "inv-91f60e8e-7f7",
+  "invoice_type": "sales",
+  "organization_id": "org-c3ba6548",
+  "invoice_number": "INV-2025-C191CA",
+  "invoice_date": "2025-10-30",
+  "due_date": "2025-11-29",
+  "period": "2025-10",
+  "customer": {
+    "customer_id": "cust-fd72086f-4c3",
+    "customer_code": "CUST-MC-001",
+    "customer_name": "Global Tech Inc USA"
+  },
+  "billing_address": {},
+  "shipping_address": {},
+  "lines": [
+    {
+      "description": "Software License - Annual",
+      "quantity": 1,
+      "unit_price": 5000.0,
+      "revenue_account_code": "4000",
+      "revenue_account": {
+        "account_code": "4000",
+        "account_id": "acc-4000",
+        "account_name": "Sales Revenue"
+      },
+      "line_total": 5000.0
+    },
+    {
+      "description": "Professional Services",
+      "quantity": 40,
+      "unit_price": 150.0,
+      "revenue_account_code": "4100",
+      "revenue_account": {
+        "account_code": "4100",
+        "account_id": "acc-4100",
+        "account_name": "Purchase Discounts Taken"
+      },
+      "line_total": 6000.0
+    }
+  ],
+  "currency_info": {
+    "transaction_currency": "USD",
+    "base_currency": "EUR",
+    "exchange_rate": 0.8658,
+    "exchange_rate_date": "2025-10-30",
+    "exchange_rate_source": "MANUAL",
+    "inverse_rate": 1.155001155001155
+  },
+  "totals": {
+    "transaction_currency": {
+      "subtotal": 11000.0,
+      "tax_amount": 0.0,
+      "discount_amount": 0.0,
+      "total_amount": 11000.0,
+      "paid_amount": 0.0,
+      "balance_due": 11000.0,
+      "currency": "USD"
+    },
+    "base_currency": {
+      "subtotal": 9523.8,
+      "tax_amount": 0.0,
+      "discount_amount": 0.0,
+      "total_amount": 9523.8,
+      "paid_amount": 0.0,
+      "balance_due": 9523.8,
+      "currency": "EUR"
+    }
+  },
+  "payment_info": {
+    "payment_terms": "Net 30",
+    "due_days": 30
+  },
+  "status": "open",
+  "journal_entry": {
+    "journal_entry_id": "je-75b9f74d-5b7",
+    "posted": true,
+    "posted_at": "2025-10-30T18:02:44.910488Z"
+  },
+  "payments": [],
+  "fx_tracking": {
+    "realized_gain_loss": 0.0,
+    "realized_gain_loss_entries": []
+  },
+  "metadata": {
+    "created_by": "admin",
+    "created_at": "2025-10-30T18:02:43.548929Z",
+    "updated_at": "2025-10-30T18:02:43.548940Z",
+    "version": 1
+  },
+  "attachments": [],
+  "notes": "Multi-currency test invoice in USD - auto-converted to EUR at 0.8658",
+  "custom_fields": {}
+}

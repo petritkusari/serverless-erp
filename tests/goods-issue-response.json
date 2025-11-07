@@ -1,0 +1,1 @@
+{"statusCode": 500, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}, "body": "{\"ok\": false, \"error_type\": \"InternalError\", \"error_message\": \"Failed to create goods issue: Invalid line 1: location_id, product_id, and positive quantity_issued are required\"}"}

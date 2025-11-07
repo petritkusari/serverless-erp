@@ -1,0 +1,1 @@
+{"operation": "CREATE", "organization_id": "org-c3ba6548", "customer_id": "cust-001", "invoice_date": "2025-11-03", "line_items": [{"product_id": "prd-aspirin-500mg", "quantity": 1, "unit_price": 5.0}]}

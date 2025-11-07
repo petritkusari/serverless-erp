@@ -1,0 +1,141 @@
+"""
+Record Posting Failure Lambda Function
+Helper function to move failed postings to failed folder for retry
+"""
+
+import json
+from s3_paths import get_posting_queue_path
+import boto3
+import os
+from datetime import datetime, timedelta
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- CLIENTS ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+# ---------- UTILS ----------
+def _iso():
+    return datetime.utcnow().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+
+def lambda_handler(event, context):
+    """
+    Record posting failure
+
+    Input:
+    {
+        "organization_id": "ORG001",
+        "document_type": "SALES_INVOICE",
+        "document_id": "inv-12345",
+        "error": {
+            "Error": "ValidationException",
+            "Cause": "Account 1200 does not exist"
+        }
+    }
+    """
+
+    try:
+        org_id = event.get('organization_id')
+        doc_type = event.get('document_type')
+        doc_id = event.get('document_id')
+        error = event.get('error', {})
+
+        if not all([org_id, doc_type, doc_id]):
+            return {
+                'statusCode': 400,
+                'error': 'Missing required fields'
+            }
+
+        # Get the pending/retrying posting record
+        pending_key = f"posting-queue/pending/{org_id}/{doc_type}/{doc_id}.json"
+        posting_record = _get_json(pending_key)
+
+        if not posting_record:
+            # Check retrying folder
+            retrying_key = f"posting-queue/retrying/{org_id}/{doc_type}/{doc_id}.json"
+            posting_record = _get_json(retrying_key)
+            if posting_record:
+                pending_key = retrying_key
+
+        if not posting_record:
+            # Create a new posting record (shouldn't happen, but handle gracefully)
+            posting_record = {
+                'posting_id': f"post-recovery-{doc_id}",
+                'organization_id': org_id,
+                'document_type': doc_type,
+                'document_id': doc_id,
+                'document_number': event.get('document_number'),
+                'created_at': _iso(),
+                'attempts': 0,
+                'workflow_execution_arn': event.get('workflow_execution_arn'),
+                'state_machine_arn': event.get('state_machine_arn'),
+                'journal_entry_payload': event.get('journal_entry_payload', {})
+            }
+
+        # Update failure info
+        posting_record['status'] = 'FAILED'
+        posting_record['attempts'] = posting_record.get('attempts', 0) + 1
+        posting_record['last_attempt_at'] = _iso()
+        posting_record['error_details'] = {
+            'step': event.get('failed_step', 'PostJournalEntry'),
+            'error_code': error.get('Error', 'Unknown'),
+            'error_message': error.get('Cause', str(error)),
+            'traceback': error.get('Cause', '')
+        }
+
+        # Calculate next retry time (exponential backoff)
+        backoff_multiplier = posting_record.get('retry_schedule', {}).get('backoff_multiplier', 2)
+        retry_delay_minutes = 5 * (backoff_multiplier ** (posting_record['attempts'] - 1))
+        next_retry = datetime.utcnow() + timedelta(minutes=retry_delay_minutes)
+
+        posting_record['retry_schedule'] = posting_record.get('retry_schedule', {})
+        posting_record['retry_schedule']['next_retry_at'] = next_retry.isoformat() + 'Z'
+        posting_record['retry_schedule']['max_retries'] = posting_record['retry_schedule'].get('max_retries', 5)
+
+        # Move to failed folder
+        failed_key = f"posting-queue/failed/{org_id}/{doc_type}/{doc_id}.json"
+        _put_json(failed_key, posting_record)
+
+        # Delete from pending/retrying folder
+        try:
+            s3.delete_object(Bucket=BUCKET, Key=pending_key)
+        except:
+            pass  # May not exist
+
+        return {
+            'statusCode': 200,
+            'message': 'Posting failure recorded',
+            'posting_id': posting_record.get('posting_id'),
+            'attempt': posting_record['attempts'],
+            'next_retry_at': posting_record['retry_schedule']['next_retry_at'],
+            'error': posting_record['error_details'],
+            's3_key': failed_key
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'error': str(e)
+        }

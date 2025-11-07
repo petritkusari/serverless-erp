@@ -1,0 +1,31 @@
+{
+  "organization_id": "org-test-001",
+  "document_id": "gr-test-001",
+  "document_number": "GR-2025-001",
+  "document_type": "GOODS_RECEIPT",
+  "journal_entry_payload": {
+    "organization_id": "ORG001",
+    "entry_date": "2025-11-02",
+    "posting_date": "2025-11-02",
+    "period": "2025-11",
+    "source_type": "GOODS_RECEIPT",
+    "reference": "GR-2025-001",
+    "description": "Test goods receipt posting - Inventory increase",
+    "currency": "EUR",
+    "lines": [
+      {
+        "account_code": "1400",
+        "debit": 500.00,
+        "credit": 0,
+        "description": "Inventory Asset"
+      },
+      {
+        "account_code": "2000",
+        "debit": 0,
+        "credit": 500.00,
+        "description": "Accounts Payable"
+      }
+    ],
+    "user_id": "user-test-001"
+  }
+}

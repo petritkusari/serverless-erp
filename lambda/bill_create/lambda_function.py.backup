@@ -1,0 +1,486 @@
+import json, os, uuid, datetime, boto3
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- LAMBDA CLIENT ----------
+lambda_client = boto3.client("lambda", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+STATUS_DRAFT = "draft"
+STATUS_OPEN = "open"
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + "Z"
+
+def _period_from_date(date_str):
+    """Extract period (YYYY-MM) from date (YYYY-MM-DD)"""
+    return date_str[:7]
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def _get_json_with_etag(key):
+    """Read JSON from S3 and return data with ETag"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        data = json.loads(obj["Body"].read().decode("utf-8"))
+        etag = obj.get("ETag", "").strip('"')
+        return data, etag
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None, None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def _put_json_with_etag(key, data, if_match_etag):
+    """Write JSON to S3 with optimistic locking"""
+    try:
+        resp = s3.put_object(
+            Bucket=BUCKET,
+            Key=key,
+            Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+            ContentType="application/json",
+            IfMatch=if_match_etag
+        )
+        return resp.get("ETag", "").strip('"')
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "PreconditionFailed":
+            raise ValueError("Concurrent modification detected. Please retry.")
+        raise
+
+def get_vendor(org_id, vendor_code):
+    """Get vendor record"""
+    vendor_key = f"master-data/vendors/{org_id}/{vendor_code}.json"
+    return _get_json(vendor_key)
+
+def validate_vendor(vendor):
+    """Validate vendor exists and is active"""
+    if not vendor:
+        return False, "Vendor not found"
+
+    if vendor.get("status") != "active":
+        return False, f"Vendor is not active (status: {vendor.get('status')})"
+
+    return True, None
+
+def get_account(org_id, account_code):
+    """Get account record"""
+    account_key = f"master-data/accounts/{org_id}/{account_code}.json"
+    return _get_json(account_key)
+
+def validate_expense_accounts(org_id, lines):
+    """Validate all expense accounts exist and are Expense or Asset accounts"""
+    for line in lines:
+        account_code = line.get("expense_account_code")
+        if not account_code:
+            return False, f"Line {line.get('line_number')}: expense_account_code is required"
+
+        account = get_account(org_id, account_code)
+        if not account:
+            return False, f"Expense account {account_code} not found"
+
+        # Allow both Expense and Asset accounts (for inventory purchases)
+        if account.get("account_type") not in ("Expense", "Asset"):
+            return False, f"Account {account_code} must be an Expense or Asset account"
+
+        if not account.get("is_active", True):
+            return False, f"Account {account_code} is not active"
+
+        # Enrich line with account details
+        line["expense_account"] = {
+            "account_code": account_code,
+            "account_id": account["account_id"],
+            "account_name": account["account_name"]
+        }
+
+    return True, None
+
+def calculate_bill_totals(lines, tax_rate=0.0):
+    """Calculate bill totals"""
+    subtotal = 0.0
+
+    for line in lines:
+        quantity = float(line.get("quantity", 0))
+        unit_price = float(line.get("unit_price", 0))
+        line_total = quantity * unit_price
+        line["line_total"] = round(line_total, 2)
+        subtotal += line_total
+
+    subtotal = round(subtotal, 2)
+    tax_amount = round(subtotal * tax_rate, 2)
+    total_amount = round(subtotal + tax_amount, 2)
+
+    return {
+        "subtotal": subtotal,
+        "tax_amount": tax_amount,
+        "discount_amount": 0.0,
+        "total_amount": total_amount,
+        "paid_amount": 0.0,
+        "balance_due": total_amount
+    }
+
+def get_next_bill_number(org_id):
+    """Get next bill number"""
+    year = datetime.datetime.now().year
+    return f"BILL-{year}-{str(uuid.uuid4())[:6].upper()}"
+
+def calculate_due_date(bill_date, payment_days):
+    """Calculate due date based on payment terms"""
+    bill_dt = datetime.datetime.strptime(bill_date, "%Y-%m-%d")
+    due_dt = bill_dt + datetime.timedelta(days=payment_days)
+    return due_dt.strftime("%Y-%m-%d")
+
+def create_bill_record(org_id, vendor, bill_data, user_id):
+    """Create bill record"""
+    bill_id = f"bill-{str(uuid.uuid4())[:12]}"
+    bill_number = get_next_bill_number(org_id)
+    bill_date = bill_data.get("bill_date", datetime.date.today().isoformat())
+    payment_days = vendor.get("payment_terms", {}).get("days", 30)
+    due_date = calculate_due_date(bill_date, payment_days)
+
+    # Calculate totals
+    tax_rate = bill_data.get("tax_rate", 0.0)
+    totals = calculate_bill_totals(bill_data["lines"], tax_rate)
+
+    # Add currency code
+    currency_code = vendor.get("currency_code", "USD")
+    totals["currency_code"] = currency_code
+
+    bill_record = {
+        "bill_id": bill_id,
+        "invoice_type": "purchase",
+        "organization_id": org_id,
+
+        "bill_number": bill_number,
+        "vendor_invoice_number": bill_data.get("vendor_invoice_number", ""),
+        "bill_date": bill_date,
+        "due_date": due_date,
+        "period": _period_from_date(bill_date),
+
+        "vendor": {
+            "vendor_id": vendor["vendor_id"],
+            "vendor_code": vendor["vendor_code"],
+            "vendor_name": vendor["vendor_name"]
+        },
+
+        "lines": bill_data["lines"],
+        "totals": totals,
+
+        "payment_info": {
+            "payment_terms": vendor.get("payment_terms", {}).get("term_type", "Net30"),
+            "due_days": payment_days
+        },
+
+        "status": bill_data.get("status", STATUS_OPEN),
+
+        "journal_entry": {
+            "journal_entry_id": None,
+            "posted": False,
+            "posted_at": None
+        },
+
+        "payments": [],
+
+        "metadata": {
+            "created_by": user_id,
+            "created_at": _iso(),
+            "updated_at": _iso(),
+            "version": 1
+        },
+
+        "attachments": bill_data.get("attachments", []),
+        "notes": bill_data.get("notes", ""),
+        "custom_fields": bill_data.get("custom_fields", {})
+    }
+
+    return bill_record
+
+def create_journal_entry(org_id, bill, vendor):
+    """Create journal entry for bill (Debit Expense, Credit AP)"""
+
+    # Build journal entry lines
+    je_lines = []
+    line_num = 1
+
+    # Lines 1+: Debit Expense/Asset accounts
+    for bill_line in bill["lines"]:
+        expense_account = bill_line.get("expense_account", {})
+        je_lines.append({
+            "line_number": line_num,
+            "account_code": expense_account["account_code"],
+            "debit": bill_line["line_total"],
+            "credit": 0.0,
+            "description": bill_line.get("description", "Expense")
+        })
+        line_num += 1
+
+    # Line N: Debit Sales Tax Receivable (if tax amount > 0)
+    if bill["totals"]["tax_amount"] > 0:
+        je_lines.append({
+            "line_number": line_num,
+            "account_code": "1400",  # Sales Tax Receivable (should be configurable)
+            "debit": bill["totals"]["tax_amount"],
+            "credit": 0.0,
+            "description": "Sales tax receivable"
+        })
+        line_num += 1
+
+    # Last Line: Credit Accounts Payable
+    ap_account = vendor.get("ap_account", {})
+    je_lines.append({
+        "line_number": line_num,
+        "account_code": ap_account.get("account_code", "2100"),
+        "debit": 0.0,
+        "credit": bill["totals"]["total_amount"],
+        "description": f"Bill {bill['bill_number']} - {vendor['vendor_name']}"
+    })
+
+    # Invoke journal_entry_create Lambda
+    je_payload = {
+        "organization_id": org_id,
+        "entry_date": bill["bill_date"],
+        "description": f"Purchase Bill {bill['bill_number']} - {vendor['vendor_name']}",
+        "reference_number": bill["bill_number"],
+        "source_type": "PURCHASE_BILL",
+        "source_id": bill["bill_id"],
+        "lines": je_lines,
+        "user_id": bill["metadata"]["created_by"]
+    }
+
+    try:
+        response = lambda_client.invoke(
+            FunctionName="journal_entry_create",
+            InvocationType="RequestResponse",
+            Payload=json.dumps(je_payload)
+        )
+
+        result = json.loads(response["Payload"].read().decode("utf-8"))
+
+        if result.get("statusCode") != 201:
+            raise Exception(f"Journal entry creation failed: {result.get('body')}")
+
+        body = json.loads(result["body"])
+        return body["journal_entry_id"]
+
+    except Exception as e:
+        raise Exception(f"Failed to create journal entry: {str(e)}")
+
+def update_vendor_balance(org_id, vendor_code, bill_amount):
+    """Update vendor balance"""
+    vendor_key = f"master-data/vendors/{org_id}/{vendor_code}.json"
+    vendor_data, etag = _get_json_with_etag(vendor_key)
+
+    if not vendor_data:
+        raise ValueError(f"Vendor {vendor_code} not found")
+
+    # Update balance
+    vendor_data["balance"]["total_outstanding"] += bill_amount
+    vendor_data["balance"]["current"] += bill_amount  # New bill goes to "current" bucket
+    vendor_data["balance"]["last_updated"] = _iso()
+
+    # Update metadata
+    vendor_data["metadata"]["updated_at"] = _iso()
+    vendor_data["metadata"]["version"] += 1
+
+    # Write back with optimistic locking
+    if etag:
+        try:
+            _put_json_with_etag(vendor_key, vendor_data, etag)
+        except ValueError:
+            # Retry once
+            return update_vendor_balance(org_id, vendor_code, bill_amount)
+    else:
+        _put_json(vendor_key, vendor_data)
+
+def create_indexes(org_id, bill_id, bill_number, vendor_code, status, bill_date):
+    """Create index files"""
+    yyyy, mm, dd = bill_date.split("-")
+
+    # Index by vendor
+    vendor_index_key = f"indexes/bills-by-vendor/{org_id}/{vendor_code}/{yyyy}/{mm}/{bill_id}.json"
+    _put_json(vendor_index_key, {
+        "bill_id": bill_id,
+        "bill_number": bill_number,
+        "bill_date": bill_date
+    })
+
+    # Index by status
+    status_index_key = f"indexes/bills-by-status/{org_id}/purchase/{status}/{bill_id}.json"
+    _put_json(status_index_key, {
+        "bill_id": bill_id,
+        "bill_number": bill_number,
+        "bill_date": bill_date
+    })
+
+def lambda_handler(event, context):
+    """
+    Create purchase bill and auto-generate journal entry
+
+    Expected input:
+    {
+        "organization_id": "org-c3ba6548",
+        "vendor_code": "VEND-001",
+        "bill_date": "2025-10-27",
+        "vendor_invoice_number": "VEND-INV-5678",
+        "lines": [
+            {
+                "line_number": 1,
+                "item_code": "OFFICE-001",
+                "description": "Office Supplies",
+                "quantity": 100,
+                "unit_price": 5.00,
+                "expense_account_code": "6100"
+            }
+        ],
+        "tax_rate": 0.10,
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        required = ["organization_id", "vendor_code", "lines"]
+        missing = [f for f in required if f not in payload]
+        if missing:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": f"Missing required fields: {', '.join(missing)}"})
+            }
+
+        org_id = payload["organization_id"]
+        vendor_code = payload["vendor_code"]
+        user_id = payload.get("user_id", "system")
+
+        # Validate minimum lines
+        if len(payload["lines"]) < 1:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "At least 1 line item is required"})
+            }
+
+        # Get and validate vendor
+        vendor = get_vendor(org_id, vendor_code)
+        valid, error = validate_vendor(vendor)
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Validate expense accounts
+        valid, error = validate_expense_accounts(org_id, payload["lines"])
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Create bill record
+        bill = create_bill_record(org_id, vendor, payload, user_id)
+
+        # Only create JE if status is "open" (not "draft")
+        if bill["status"] == STATUS_OPEN:
+            # Create journal entry
+            try:
+                je_id = create_journal_entry(org_id, bill, vendor)
+                bill["journal_entry"]["journal_entry_id"] = je_id
+                bill["journal_entry"]["posted"] = True
+                bill["journal_entry"]["posted_at"] = _iso()
+            except Exception as e:
+                return {
+                    "statusCode": 500,
+                    "body": json.dumps({
+                        "error": "Failed to create journal entry",
+                        "message": str(e)
+                    })
+                }
+
+            # Update vendor balance
+            update_vendor_balance(org_id, vendor_code, bill["totals"]["total_amount"])
+
+        # Write bill to S3
+        yyyy, mm, dd = bill["bill_date"].split("-")
+        bill_key = f"transactions/invoices/purchase/{org_id}/{yyyy}/{mm}/{bill['bill_id']}.json"
+        _put_json(bill_key, bill)
+
+        # Create indexes
+        create_indexes(org_id, bill["bill_id"], bill["bill_number"],
+                      vendor_code, bill["status"], bill["bill_date"])
+
+        # Success response
+        return {
+            "statusCode": 201,
+            "body": json.dumps({
+                "message": "Purchase bill created successfully",
+                "bill_id": bill["bill_id"],
+                "bill_number": bill["bill_number"],
+                "bill_date": bill["bill_date"],
+                "due_date": bill["due_date"],
+                "status": bill["status"],
+                "total_amount": bill["totals"]["total_amount"],
+                "journal_entry_id": bill["journal_entry"]["journal_entry_id"],
+                "journal_entry_posted": bill["journal_entry"]["posted"],
+                "s3_key": bill_key
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

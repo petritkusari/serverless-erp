@@ -1,0 +1,559 @@
+"""
+Exchange Rate Management Lambda Function
+Manages exchange rates with API integration (ECB, Fixer.io)
+Supports real-time rates, historical rates, and manual entries
+"""
+
+import json
+from s3_paths import get_exchange_rate_path
+import boto3
+import os
+from datetime import datetime, timedelta
+from decimal import Decimal
+import urllib.request
+import xml.etree.ElementTree as ET
+
+s3 = boto3.client('s3')
+secrets_client = boto3.client('secretsmanager')
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+
+
+def lambda_handler(event, context):
+    """
+    Main handler for exchange rate management
+
+    Operations:
+    - FETCH_RATES: Fetch rates from API (ECB or Fixer.io)
+    - SET_MANUAL: Set manual exchange rate
+    - GET_RATE: Get rate for specific date and currency pair
+    - GET_CURRENT: Get current rate for currency pair
+    - LIST_RATES: List historical rates
+    - CONVERT: Convert amount between currencies
+    """
+
+    try:
+        operation = event.get('operation', 'GET_RATE')
+
+        if operation == 'FETCH_RATES':
+            return fetch_rates_from_api(event)
+        elif operation == 'SET_MANUAL':
+            return set_manual_rate(event)
+        elif operation == 'GET_RATE':
+            return get_exchange_rate(event)
+        elif operation == 'GET_CURRENT':
+            return get_current_rate(event)
+        elif operation == 'LIST_RATES':
+            return list_rates(event)
+        elif operation == 'CONVERT':
+            return convert_currency(event)
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Unknown operation: {operation}'})
+            }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': 'Internal server error', 'message': str(e)})
+        }
+
+
+def fetch_rates_from_api(event):
+    """
+    Fetch exchange rates from API
+
+    Priority:
+    1. ECB (European Central Bank) - Free, no API key needed
+    2. Fixer.io - Requires API key (if configured)
+    """
+
+    base_currency = event.get('base_currency', 'EUR')
+    rate_date = event.get('rate_date', datetime.utcnow().strftime('%Y-%m-%d'))
+    api_provider = event.get('api_provider', 'ECB')
+
+    if api_provider == 'ECB':
+        return fetch_ecb_rates(base_currency, rate_date)
+    elif api_provider == 'FIXER':
+        return fetch_fixer_rates(event)
+    else:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': f'Unknown API provider: {api_provider}'})
+        }
+
+
+def fetch_ecb_rates(base_currency, rate_date):
+    """
+    Fetch rates from European Central Bank (ECB)
+
+    Free API, no key needed
+    Base currency: EUR only
+    30+ major currencies
+    """
+
+    try:
+        # ECB daily rates XML feed
+        url = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+
+        # Fetch XML
+        with urllib.request.urlopen(url, timeout=10) as response:
+            xml_data = response.read()
+
+        # Parse XML
+        root = ET.fromstring(xml_data)
+        namespace = {'ns': 'http://www.ecb.int/vocabulary/2002-08-01/eurofxref'}
+
+        # Extract date
+        date_cube = root.find('.//ns:Cube[@time]', namespace)
+        ecb_date = date_cube.get('time') if date_cube is not None else rate_date
+
+        # Extract rates
+        rates = {}
+        for cube in root.findall('.//ns:Cube[@currency]', namespace):
+            currency = cube.get('currency')
+            rate = float(cube.get('rate'))
+            rates[currency] = rate
+
+        # ECB provides rates with EUR as base
+        # Add EUR to EUR rate
+        rates['EUR'] = 1.0
+
+        # Save rates to S3
+        saved_rates = []
+        for to_currency, rate in rates.items():
+            if to_currency == base_currency:
+                continue
+
+            # Calculate inverse rate
+            inverse_rate = 1.0 / rate if rate > 0 else 0
+
+            rate_data = {
+                'exchange_rate_id': f"rate-ecb-{base_currency}-{to_currency}-{ecb_date}",
+                'from_currency': base_currency,
+                'to_currency': to_currency,
+                'rate_date': ecb_date,
+                'rate_type': 'DAILY',
+                'exchange_rate': rate,
+                'inverse_rate': inverse_rate,
+                'source': 'ECB',
+                'bid_rate': rate,  # ECB doesn't provide bid/ask
+                'ask_rate': rate,
+                'mid_rate': rate,
+                'metadata': {
+                    'fetched_at': datetime.utcnow().isoformat() + 'Z',
+                    'api_provider': 'ECB',
+                    'is_manual': False
+                }
+            }
+
+            # Save to S3
+            key = f"shared/exchange-rates/{base_currency}/{to_currency}/{ecb_date}.json"
+            s3.put_object(
+                Bucket=BUCKET,
+                Key=key,
+                Body=json.dumps(rate_data, indent=2),
+                ContentType='application/json'
+            )
+
+            saved_rates.append({
+                'from': base_currency,
+                'to': to_currency,
+                'rate': rate
+            })
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': f'Successfully fetched {len(saved_rates)} exchange rates from ECB',
+                'source': 'ECB',
+                'base_currency': base_currency,
+                'rate_date': ecb_date,
+                'rates_count': len(saved_rates),
+                'rates': saved_rates[:10]  # Return first 10 as sample
+            })
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Failed to fetch rates from ECB',
+                'message': str(e)
+            })
+        }
+
+
+def fetch_fixer_rates(event):
+    """
+    Fetch rates from Fixer.io API
+
+    Requires API key stored in AWS Secrets Manager
+    Supports 170+ currencies
+    Free tier: 100 requests/month
+    """
+
+    try:
+        # Get API key from Secrets Manager
+        secret_name = event.get('api_key_secret', 'erp/fixer-api-key')
+
+        try:
+            response = secrets_client.get_secret_value(SecretId=secret_name)
+            secret = json.loads(response['SecretString'])
+            api_key = secret['api_key']
+        except:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({
+                    'error': 'Fixer.io API key not configured',
+                    'message': f'Please store API key in Secrets Manager: {secret_name}'
+                })
+            }
+
+        base_currency = event.get('base_currency', 'EUR')
+        symbols = event.get('target_currencies', [])
+        symbols_param = ','.join(symbols) if symbols else ''
+
+        # Build API URL
+        url = f"https://api.fixer.io/latest?base={base_currency}"
+        if symbols_param:
+            url += f"&symbols={symbols_param}"
+
+        # Fetch rates
+        request = urllib.request.Request(url)
+        request.add_header('apikey', api_key)
+
+        with urllib.request.urlopen(request, timeout=10) as response:
+            data = json.loads(response.read())
+
+        if not data.get('success', False):
+            return {
+                'statusCode': 400,
+                'body': json.dumps({
+                    'error': 'Fixer.io API error',
+                    'message': data.get('error', {}).get('info', 'Unknown error')
+                })
+            }
+
+        # Save rates
+        rates = data.get('rates', {})
+        rate_date = data.get('date')
+        saved_rates = []
+
+        for to_currency, rate in rates.items():
+            inverse_rate = 1.0 / rate if rate > 0 else 0
+
+            rate_data = {
+                'exchange_rate_id': f"rate-fixer-{base_currency}-{to_currency}-{rate_date}",
+                'from_currency': base_currency,
+                'to_currency': to_currency,
+                'rate_date': rate_date,
+                'rate_type': 'DAILY',
+                'exchange_rate': rate,
+                'inverse_rate': inverse_rate,
+                'source': 'FIXER_IO',
+                'bid_rate': rate,
+                'ask_rate': rate,
+                'mid_rate': rate,
+                'metadata': {
+                    'fetched_at': datetime.utcnow().isoformat() + 'Z',
+                    'api_provider': 'FIXER_IO',
+                    'is_manual': False
+                }
+            }
+
+            key = f"shared/exchange-rates/{base_currency}/{to_currency}/{rate_date}.json"
+            s3.put_object(
+                Bucket=BUCKET,
+                Key=key,
+                Body=json.dumps(rate_data, indent=2),
+                ContentType='application/json'
+            )
+
+            saved_rates.append({
+                'from': base_currency,
+                'to': to_currency,
+                'rate': rate
+            })
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': f'Successfully fetched {len(saved_rates)} exchange rates from Fixer.io',
+                'source': 'FIXER_IO',
+                'base_currency': base_currency,
+                'rate_date': rate_date,
+                'rates_count': len(saved_rates),
+                'rates': saved_rates
+            })
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Failed to fetch rates from Fixer.io',
+                'message': str(e)
+            })
+        }
+
+
+def set_manual_rate(event):
+    """Set a manual exchange rate"""
+
+    # Validate required fields
+    required = ['from_currency', 'to_currency', 'exchange_rate', 'rate_date']
+    for field in required:
+        if field not in event:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Missing required field: {field}'})
+            }
+
+    from_currency = event['from_currency'].upper()
+    to_currency = event['to_currency'].upper()
+    exchange_rate = float(event['exchange_rate'])
+    rate_date = event['rate_date']
+    rate_type = event.get('rate_type', 'MANUAL')
+
+    if exchange_rate <= 0:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'Exchange rate must be greater than zero'})
+        }
+
+    # Calculate inverse rate
+    inverse_rate = 1.0 / exchange_rate
+
+    rate_data = {
+        'exchange_rate_id': f"rate-manual-{from_currency}-{to_currency}-{rate_date}",
+        'from_currency': from_currency,
+        'to_currency': to_currency,
+        'rate_date': rate_date,
+        'rate_type': rate_type,
+        'exchange_rate': exchange_rate,
+        'inverse_rate': inverse_rate,
+        'source': 'MANUAL',
+        'bid_rate': exchange_rate,
+        'ask_rate': exchange_rate,
+        'mid_rate': exchange_rate,
+        'metadata': {
+            'fetched_at': datetime.utcnow().isoformat() + 'Z',
+            'api_provider': 'MANUAL',
+            'is_manual': True,
+            'created_by': event.get('user_id', 'system'),
+            'notes': event.get('notes', '')
+        }
+    }
+
+    # Save to S3
+    key = f"shared/exchange-rates/{from_currency}/{to_currency}/{rate_date}.json"
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(rate_data, indent=2),
+        ContentType='application/json'
+    )
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': 'Manual exchange rate set successfully',
+            'rate': rate_data
+        })
+    }
+
+
+def get_exchange_rate(event):
+    """
+    Get exchange rate for a specific date and currency pair
+    Falls back to previous days if rate not found for exact date
+    """
+
+    from_currency = event.get('from_currency', '').upper()
+    to_currency = event.get('to_currency', '').upper()
+    rate_date = event.get('rate_date', datetime.utcnow().strftime('%Y-%m-%d'))
+
+    if not from_currency or not to_currency:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'from_currency and to_currency are required'})
+        }
+
+    # Same currency, rate is 1.0
+    if from_currency == to_currency:
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'from_currency': from_currency,
+                'to_currency': to_currency,
+                'exchange_rate': 1.0,
+                'rate_date': rate_date,
+                'source': 'SAME_CURRENCY'
+            })
+        }
+
+    # Try to find rate for the date
+    key = f"shared/exchange-rates/{from_currency}/{to_currency}/{rate_date}.json"
+
+    try:
+        response = s3.get_object(Bucket=BUCKET, Key=key)
+        rate_data = json.loads(response['Body'].read())
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'from_currency': from_currency,
+                'to_currency': to_currency,
+                'exchange_rate': rate_data['exchange_rate'],
+                'inverse_rate': rate_data['inverse_rate'],
+                'rate_date': rate_data['rate_date'],
+                'source': rate_data['source'],
+                'rate_type': rate_data['rate_type']
+            })
+        }
+    except:
+        pass  # Rate not found for this date
+
+    # Try to find rate for previous days (up to 7 days back)
+    target_date = datetime.strptime(rate_date, '%Y-%m-%d')
+
+    for days_back in range(1, 8):
+        fallback_date = (target_date - timedelta(days=days_back)).strftime('%Y-%m-%d')
+        fallback_key = f"shared/exchange-rates/{from_currency}/{to_currency}/{fallback_date}.json"
+
+        try:
+            response = s3.get_object(Bucket=BUCKET, Key=fallback_key)
+            rate_data = json.loads(response['Body'].read())
+
+            return {
+                'statusCode': 200,
+                'body': json.dumps({
+                    'from_currency': from_currency,
+                    'to_currency': to_currency,
+                    'exchange_rate': rate_data['exchange_rate'],
+                    'inverse_rate': rate_data['inverse_rate'],
+                    'rate_date': rate_data['rate_date'],
+                    'requested_date': rate_date,
+                    'source': rate_data['source'],
+                    'rate_type': rate_data['rate_type'],
+                    'note': f'Rate from {fallback_date} (requested date {rate_date} not available)'
+                })
+            }
+        except:
+            continue
+
+    # No rate found
+    return {
+        'statusCode': 404,
+        'body': json.dumps({
+            'error': 'Exchange rate not found',
+            'from_currency': from_currency,
+            'to_currency': to_currency,
+            'rate_date': rate_date,
+            'message': 'No rate found for this currency pair and date. Please fetch rates or set manual rate.'
+        })
+    }
+
+
+def get_current_rate(event):
+    """Get current rate (today's rate)"""
+
+    event['rate_date'] = datetime.utcnow().strftime('%Y-%m-%d')
+    return get_exchange_rate(event)
+
+
+def list_rates(event):
+    """List historical rates for a currency pair"""
+
+    from_currency = event.get('from_currency', '').upper()
+    to_currency = event.get('to_currency', '').upper()
+
+    if not from_currency or not to_currency:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'from_currency and to_currency are required'})
+        }
+
+    prefix = f"shared/exchange-rates/{from_currency}/{to_currency}/"
+
+    try:
+        response = s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix)
+
+        rates = []
+        if 'Contents' in response:
+            for obj in response['Contents']:
+                if obj['Key'].endswith('.json'):
+                    rate_response = s3.get_object(Bucket=BUCKET, Key=obj['Key'])
+                    rate_data = json.loads(rate_response['Body'].read())
+                    rates.append(rate_data)
+
+        # Sort by date descending
+        rates.sort(key=lambda x: x['rate_date'], reverse=True)
+
+        # Limit results
+        limit = event.get('limit', 30)
+        rates = rates[:limit]
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'from_currency': from_currency,
+                'to_currency': to_currency,
+                'count': len(rates),
+                'rates': rates
+            })
+        }
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': str(e)})
+        }
+
+
+def convert_currency(event):
+    """Convert amount between currencies using current or specified rate"""
+
+    from_currency = event.get('from_currency', '').upper()
+    to_currency = event.get('to_currency', '').upper()
+    amount = float(event.get('amount', 0))
+    rate_date = event.get('rate_date', datetime.utcnow().strftime('%Y-%m-%d'))
+
+    if not from_currency or not to_currency:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'from_currency and to_currency are required'})
+        }
+
+    if amount <= 0:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'amount must be greater than zero'})
+        }
+
+    # Get exchange rate
+    rate_response = get_exchange_rate({
+        'from_currency': from_currency,
+        'to_currency': to_currency,
+        'rate_date': rate_date
+    })
+
+    if rate_response['statusCode'] != 200:
+        return rate_response
+
+    rate_data = json.loads(rate_response['body'])
+    exchange_rate = rate_data['exchange_rate']
+    converted_amount = amount * exchange_rate
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'from_currency': from_currency,
+            'to_currency': to_currency,
+            'from_amount': amount,
+            'to_amount': round(converted_amount, 2),
+            'exchange_rate': exchange_rate,
+            'rate_date': rate_data['rate_date'],
+            'rate_source': rate_data['source']
+        })
+    }

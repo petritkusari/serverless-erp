@@ -1,0 +1,861 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-receipt",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-issue",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-adjustment",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-transfer",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-balance",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-reserve",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-release",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "inventory-expiring",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-create",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-get",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-get-by-code",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-list",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-search",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-update",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-delete",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "warehouse-statistics",
+            {
+              "stat": "Sum"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Invocations - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-receipt",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-issue",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-adjustment",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-transfer",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-balance",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-reserve",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-release",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "inventory-expiring",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-create",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-get",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-get-by-code",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-list",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-search",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-update",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-delete",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Errors",
+            "FunctionName",
+            "warehouse-statistics",
+            {
+              "stat": "Sum",
+              "color": "#d62728"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Errors - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 0
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-receipt",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-issue",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-adjustment",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-transfer",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-balance",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-reserve",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-release",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "inventory-expiring",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-create",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-get",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-get-by-code",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-list",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-search",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-update",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-delete",
+            {
+              "stat": "Average"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "warehouse-statistics",
+            {
+              "stat": "Average"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Average Duration (ms) - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 6
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-receipt",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-issue",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-adjustment",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-transfer",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-balance",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-reserve",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-release",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "inventory-expiring",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-create",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-get",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-get-by-code",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-list",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-search",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-update",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-delete",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "warehouse-statistics",
+            {
+              "stat": "Sum",
+              "color": "#ff7f0e"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Throttles - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 6
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-receipt",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-issue",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-adjustment",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-transfer",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-balance",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-reserve",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-release",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "inventory-expiring",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-create",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-get",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-get-by-code",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-list",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-search",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-update",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-delete",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "warehouse-statistics",
+            {
+              "stat": "Maximum"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Concurrent Executions - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 12
+    }
+  ]
+}

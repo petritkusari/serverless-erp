@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"ok\": false, \"error\": \"InvalidOperation\", \"message\": \"Unknown operation: GET\", \"valid_operations\": [\"create\", \"get\", \"get_by_code\", \"get_by_gtin\", \"list\", \"search\", \"update\", \"delete\", \"statistics\"]}"}

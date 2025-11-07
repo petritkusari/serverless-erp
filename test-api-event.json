@@ -1,0 +1,7 @@
+{
+  "httpMethod": "POST",
+  "path": "/api/v1/warehouses",
+  "pathParameters": null,
+  "queryStringParameters": null,
+  "body": "{\"location_code\":\"TEST-001\",\"location_name\":\"Test Warehouse\",\"location_type\":\"Warehouse\",\"user_context\":{\"user_id\":\"test-user\"}}"
+}

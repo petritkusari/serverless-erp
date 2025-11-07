@@ -1,0 +1,458 @@
+"""
+Depreciation Calculate Lambda Function
+Calculates depreciation using multiple methods for a single asset and period
+Supports: Straight-Line, Declining Balance, Sum-of-Years-Digits, Units of Production, MACRS
+"""
+
+import json
+import boto3
+import os
+from datetime import datetime
+from dateutil.relativedelta import relativedelta
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+# ---------- MACRS TABLES ----------
+MACRS_TABLES = {
+    '3_YEAR': [33.33, 44.45, 14.81, 7.41],
+    '5_YEAR': [20.00, 32.00, 19.20, 11.52, 11.52, 5.76],
+    '7_YEAR': [14.29, 24.49, 17.49, 12.49, 8.93, 8.92, 8.93, 4.46],
+    '10_YEAR': [10.00, 18.00, 14.40, 11.52, 9.22, 7.37, 6.55, 6.55, 6.56, 6.55, 3.28],
+    '15_YEAR': [5.00, 9.50, 8.55, 7.70, 6.93, 6.23, 5.90, 5.90, 5.91, 5.90, 5.91, 5.90, 5.91, 5.90, 5.91, 2.95],
+    '20_YEAR': [3.750, 7.219, 6.677, 6.177, 5.713, 5.285, 4.888, 4.522, 4.462, 4.461, 4.462, 4.461, 4.462, 4.461, 4.462, 4.461, 4.462, 4.461, 4.462, 4.461, 2.231]
+}
+
+# ---------- UTILS ----------
+def _iso():
+    return datetime.utcnow().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+    return resp.get('ETag', '').strip('"')
+
+def months_between(start_date, end_date):
+    """Calculate months between two dates"""
+    start = datetime.strptime(start_date, '%Y-%m-%d')
+    end = datetime.strptime(end_date, '%Y-%m-%d')
+    return (end.year - start.year) * 12 + (end.month - start.month)
+
+def calculate_straight_line(cost, salvage, useful_life_months, months_in_service, convention='FULL_MONTH'):
+    """
+    Straight-Line Depreciation
+    Annual Depreciation = (Cost - Salvage) / Useful Life
+    Monthly = Annual / 12
+    """
+
+    if useful_life_months == 0:
+        return 0.0
+
+    depreciable_base = cost - salvage
+    monthly_depreciation = depreciable_base / useful_life_months
+
+    # Apply convention for first year
+    if months_in_service == 0:
+        if convention == 'HALF_MONTH':
+            return round(monthly_depreciation * 0.5, 2)
+        elif convention == 'MID_MONTH':
+            return round(monthly_depreciation * 0.5, 2)
+        elif convention == 'FULL_MONTH':
+            return round(monthly_depreciation, 2)
+        elif convention == 'HALF_YEAR':
+            return round((depreciable_base / (useful_life_months / 12)) * 0.5 / 12, 2)
+
+    return round(monthly_depreciation, 2)
+
+def calculate_declining_balance(cost, salvage, useful_life_months, accumulated_depreciation,
+                                 months_in_service, rate_multiplier=2.0, switch_to_sl=True):
+    """
+    Declining Balance Depreciation (150%, 200%)
+    Rate = (100% / Useful Life) × Multiplier
+    Annual Depreciation = NBV × Rate
+
+    Switches to straight-line when SL > DB
+    """
+
+    if useful_life_months == 0:
+        return 0.0
+
+    useful_life_years = useful_life_months / 12.0
+    annual_rate = (1.0 / useful_life_years) * rate_multiplier
+
+    # Current NBV
+    nbv = cost - accumulated_depreciation
+
+    # Cannot depreciate below salvage
+    if nbv <= salvage:
+        return 0.0
+
+    # Calculate DB depreciation
+    annual_db_depreciation = nbv * annual_rate
+    monthly_db_depreciation = annual_db_depreciation / 12.0
+
+    # Check if should switch to straight-line
+    if switch_to_sl:
+        remaining_months = useful_life_months - months_in_service
+        if remaining_months > 0:
+            remaining_depreciable = nbv - salvage
+            monthly_sl_depreciation = remaining_depreciable / remaining_months
+
+            # Use straight-line if it's higher
+            if monthly_sl_depreciation > monthly_db_depreciation:
+                return round(monthly_sl_depreciation, 2)
+
+    # Make sure we don't go below salvage
+    if nbv - monthly_db_depreciation < salvage:
+        return round(nbv - salvage, 2)
+
+    return round(monthly_db_depreciation, 2)
+
+def calculate_sum_of_years_digits(cost, salvage, useful_life_months, months_in_service):
+    """
+    Sum-of-Years-Digits Depreciation
+    SYD = n(n+1)/2 where n = useful life in years
+    Year 1: (Remaining Life / SYD) × (Cost - Salvage)
+    """
+
+    if useful_life_months == 0:
+        return 0.0
+
+    useful_life_years = useful_life_months / 12.0
+    depreciable_base = cost - salvage
+
+    # Calculate SYD
+    syd = (useful_life_years * (useful_life_years + 1)) / 2.0
+
+    # Current year
+    current_year = int(months_in_service / 12) + 1
+    remaining_life = useful_life_years - (current_year - 1)
+
+    if remaining_life <= 0:
+        return 0.0
+
+    # Annual depreciation for current year
+    annual_depreciation = (remaining_life / syd) * depreciable_base
+    monthly_depreciation = annual_depreciation / 12.0
+
+    return round(monthly_depreciation, 2)
+
+def calculate_units_of_production(cost, salvage, total_units, units_this_period, accumulated_depreciation):
+    """
+    Units of Production Depreciation
+    Rate = (Cost - Salvage) / Total Units
+    Period Depreciation = Units Produced × Rate
+    """
+
+    if total_units == 0:
+        return 0.0
+
+    depreciable_base = cost - salvage
+    rate_per_unit = depreciable_base / total_units
+    period_depreciation = units_this_period * rate_per_unit
+
+    # Cannot exceed depreciable base
+    if accumulated_depreciation + period_depreciation > depreciable_base:
+        return round(depreciable_base - accumulated_depreciation, 2)
+
+    return round(period_depreciation, 2)
+
+def calculate_macrs(cost, accumulated_depreciation, months_in_service, macrs_class='5_YEAR',
+                    bonus_depreciation_percent=0.0, section_179_amount=0.0):
+    """
+    MACRS Depreciation (Modified Accelerated Cost Recovery System)
+    Uses IRS published tables
+    Half-year convention (mid-quarter not yet implemented)
+    """
+
+    if macrs_class not in MACRS_TABLES:
+        return 0.0
+
+    # Apply Section 179 and bonus depreciation in first year only
+    adjusted_cost = cost
+    if months_in_service == 0:
+        # Section 179 first
+        if section_179_amount > 0:
+            adjusted_cost -= section_179_amount
+
+        # Then bonus depreciation
+        if bonus_depreciation_percent > 0:
+            bonus_amount = adjusted_cost * (bonus_depreciation_percent / 100.0)
+            adjusted_cost -= bonus_amount
+
+    # Get MACRS table
+    table = MACRS_TABLES[macrs_class]
+    recovery_years = len(table)
+
+    # Determine current year (MACRS uses calendar years, not months)
+    current_year = int(months_in_service / 12)
+
+    if current_year >= recovery_years:
+        return 0.0
+
+    # Annual percentage from table
+    annual_percent = table[current_year]
+    annual_depreciation = adjusted_cost * (annual_percent / 100.0)
+
+    # Prorate for monthly (MACRS is annual, but we need monthly for bookkeeping)
+    monthly_depreciation = annual_depreciation / 12.0
+
+    # Check if we've fully depreciated
+    if accumulated_depreciation >= adjusted_cost:
+        return 0.0
+
+    return round(monthly_depreciation, 2)
+
+def calculate_depreciation(asset, book_name, calculation_date):
+    """
+    Main depreciation calculation function
+    Determines method and calls appropriate calculator
+    """
+
+    if book_name not in asset['depreciation_setup']['books']:
+        return {
+            'error': f"Book '{book_name}' not found for this asset"
+        }
+
+    book = asset['depreciation_setup']['books'][book_name]
+
+    if not book.get('is_active', True):
+        return {
+            'depreciation_amount': 0.0,
+            'reason': 'Book is not active'
+        }
+
+    # Get asset data
+    cost = asset['cost_info']['total_cost_base']
+    salvage = book['salvage_value']
+    useful_life_months = book['useful_life_months']
+    method = book['method']
+
+    # Get current values
+    current_values = asset.get('current_values', {}).get(book_name, {})
+    accumulated_depreciation = current_values.get('accumulated_depreciation', 0.0)
+    nbv = current_values.get('net_book_value', cost)
+
+    # Calculate months in service
+    in_service_date = asset['depreciation_setup']['in_service_date']
+    months_in_service = months_between(in_service_date, calculation_date)
+
+    # Check if asset is fully depreciated
+    if nbv <= salvage:
+        return {
+            'depreciation_amount': 0.0,
+            'reason': 'Asset fully depreciated'
+        }
+
+    # Check if beyond useful life
+    if months_in_service >= useful_life_months:
+        # Ensure we're at salvage value
+        if nbv > salvage:
+            remaining = nbv - salvage
+            return {
+                'depreciation_amount': round(remaining, 2),
+                'reason': 'Final depreciation to reach salvage value'
+            }
+        return {
+            'depreciation_amount': 0.0,
+            'reason': 'Beyond useful life'
+        }
+
+    # Calculate based on method
+    depreciation_amount = 0.0
+    calculation_details = {}
+
+    if method == 'STRAIGHT_LINE':
+        convention = book.get('convention', 'FULL_MONTH')
+        depreciation_amount = calculate_straight_line(
+            cost, salvage, useful_life_months, months_in_service, convention
+        )
+        calculation_details = {
+            'method': 'Straight-Line',
+            'convention': convention
+        }
+
+    elif method == 'DECLINING_BALANCE_150':
+        switch_to_sl = book.get('switch_to_straight_line', True)
+        depreciation_amount = calculate_declining_balance(
+            cost, salvage, useful_life_months, accumulated_depreciation,
+            months_in_service, rate_multiplier=1.5, switch_to_sl=switch_to_sl
+        )
+        calculation_details = {
+            'method': 'Declining Balance 150%',
+            'switch_to_sl': switch_to_sl
+        }
+
+    elif method == 'DECLINING_BALANCE_200' or method == 'DOUBLE_DECLINING':
+        switch_to_sl = book.get('switch_to_straight_line', True)
+        depreciation_amount = calculate_declining_balance(
+            cost, salvage, useful_life_months, accumulated_depreciation,
+            months_in_service, rate_multiplier=2.0, switch_to_sl=switch_to_sl
+        )
+        calculation_details = {
+            'method': 'Double Declining Balance (200%)',
+            'switch_to_sl': switch_to_sl
+        }
+
+    elif method == 'SUM_OF_YEARS_DIGITS':
+        depreciation_amount = calculate_sum_of_years_digits(
+            cost, salvage, useful_life_months, months_in_service
+        )
+        calculation_details = {
+            'method': 'Sum-of-Years-Digits'
+        }
+
+    elif method == 'UNITS_OF_PRODUCTION':
+        total_units = book.get('total_units', 0)
+        units_this_period = book.get('units_this_period', 0)
+        depreciation_amount = calculate_units_of_production(
+            cost, salvage, total_units, units_this_period, accumulated_depreciation
+        )
+        calculation_details = {
+            'method': 'Units of Production',
+            'total_units': total_units,
+            'units_this_period': units_this_period
+        }
+
+    elif method.startswith('MACRS_'):
+        macrs_class = method.replace('MACRS_', '') + '_YEAR'
+        bonus_depreciation = book.get('bonus_depreciation_percent', 0.0)
+        section_179 = book.get('section_179_amount', 0.0)
+        depreciation_amount = calculate_macrs(
+            cost, accumulated_depreciation, months_in_service,
+            macrs_class, bonus_depreciation, section_179
+        )
+        calculation_details = {
+            'method': f'MACRS {macrs_class}',
+            'bonus_depreciation_percent': bonus_depreciation,
+            'section_179_amount': section_179
+        }
+
+    elif method == 'NONE':
+        depreciation_amount = 0.0
+        calculation_details = {
+            'method': 'No Depreciation',
+            'reason': 'Non-depreciable asset (e.g., Land)'
+        }
+
+    else:
+        return {
+            'error': f"Unknown depreciation method: {method}"
+        }
+
+    # Ensure we don't go below salvage value
+    if nbv - depreciation_amount < salvage:
+        depreciation_amount = max(0.0, nbv - salvage)
+
+    return {
+        'depreciation_amount': round(depreciation_amount, 2),
+        'accumulated_depreciation': round(accumulated_depreciation + depreciation_amount, 2),
+        'new_nbv': round(nbv - depreciation_amount, 2),
+        'months_in_service': months_in_service,
+        'remaining_life_months': useful_life_months - months_in_service - 1,
+        'calculation_details': calculation_details,
+        'calculation_date': calculation_date
+    }
+
+def lambda_handler(event, context):
+    """
+    Calculate Depreciation Lambda Handler
+
+    Input:
+    {
+        "organization_id": "ORG001",
+        "asset_id": "fa-xxxxx",
+        "book": "BOOK",
+        "calculation_date": "2025-10-31"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if 'body' in event:
+                payload = json.loads(event['body'])
+            else:
+                payload = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid input format'})
+            }
+
+        # Validate required fields
+        required = ['organization_id', 'asset_id', 'book', 'calculation_date']
+        missing = [f for f in required if f not in payload]
+        if missing:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Missing required fields: {", ".join(missing)}'})
+            }
+
+        org_id = payload['organization_id']
+        asset_id = payload['asset_id']
+        book_name = payload['book']
+        calculation_date = payload['calculation_date']
+
+        # Get asset
+        asset_key = f"master-data/fixed-assets/{org_id}/{asset_id}.json"
+        asset = _get_json(asset_key)
+
+        if not asset:
+            return {
+                'statusCode': 404,
+                'body': json.dumps({'error': f'Asset {asset_id} not found'})
+            }
+
+        # Calculate depreciation
+        result = calculate_depreciation(asset, book_name, calculation_date)
+
+        if 'error' in result:
+            return {
+                'statusCode': 400,
+                'body': json.dumps(result)
+            }
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': 'Depreciation calculated successfully',
+                'asset_id': asset_id,
+                'asset_number': asset['asset_number'],
+                'book': book_name,
+                'calculation_date': calculation_date,
+                'depreciation': result
+            })
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }

@@ -1,0 +1,15 @@
+{
+  "operation": "CREATE",
+  "receipt_type": "PAYMENT",
+  "organization_id": "org-c3ba6548",
+  "customer_code": "CUST-001",
+  "receipt_amount": 15000.00,
+  "receipt_date": "2025-10-28",
+  "receipt_method": "WIRE",
+  "deposit_to_account": "1000",
+  "reference_number": "WIRE-98765",
+  "notes": "Wire transfer from Customer",
+  "auto_post": true,
+  "applied_to_invoices": [],
+  "user_context": {"user_id": "usr-001"}
+}

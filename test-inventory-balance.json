@@ -1,0 +1,13 @@
+{
+  "organization_id": "org-c3ba6548",
+  "location_id": "loc-464f5f5c-337",
+  "product_id": "prd-aspirin-500mg",
+  "on_hand_quantity": 100,
+  "reserved_quantity": 0,
+  "available_quantity": 100,
+  "total_cost": 250.00,
+  "weighted_average_cost": 2.50,
+  "last_receipt_date": "2025-11-01",
+  "last_issue_date": "2025-11-02",
+  "updated_at": "2025-11-03T00:00:00Z"
+}

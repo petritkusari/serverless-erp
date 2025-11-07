@@ -1,0 +1,21 @@
+{
+  "operation": "CREATE",
+  "organization_id": "ORG001",
+  "location_code": "DC01",
+  "location_name": "Data Center 1",
+  "description": "Primary data center",
+  "location_type": "DATA_CENTER",
+  "street": "123 Tech Avenue",
+  "city": "Frankfurt",
+  "state": "Hesse",
+  "postal_code": "60325",
+  "country": "Germany",
+  "building": "Building A",
+  "floor": "3",
+  "room": "Server Room 301",
+  "responsible_person": "IT Manager",
+  "phone": "+49-69-12345678",
+  "email": "it@company.com",
+  "cost_center": "CC-IT-001",
+  "department": "IT"
+}

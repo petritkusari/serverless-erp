@@ -1,0 +1,318 @@
+================================================================================
+COMPREHENSIVE TEST SUITE - ALL LAMBDA FUNCTIONS
+================================================================================
+Organization ID: org-c3ba6548
+Region: eu-central-1
+Started: 2025-11-06 11:59:40
+================================================================================
+
+[11:59:40] Fetching existing test data from S3...
+[11:59:41]   Found product: prd-03fb06974dda
+[11:59:41]   Found party: pty-02308d5c63aa
+[11:59:41]   Found account: 1000
+[11:59:41]   Found asset: ASSET-1762256203
+
+================================================================================
+PRODUCT FUNCTIONS
+================================================================================
+[11:59:41]   Testing create_product...
+[11:59:41]     [FAIL] create_product - Invalid operation (165ms)
+[11:59:41]   Testing products_get...
+[11:59:45]     [FAIL] products_get - Unknown error (3776ms)
+[11:59:45]     [SKIP] update_product - No product created for update test
+
+================================================================================
+PARTY FUNCTIONS
+================================================================================
+[11:59:45]   Testing create_party...
+[11:59:46]     [FAIL] create_party - Required: party_types (non-empty list) (691ms)
+[11:59:46]   Testing party_list...
+[11:59:47]     [FAIL] party_list - Unknown error (1346ms)
+[11:59:47]   Testing party_statistics...
+[11:59:48]     [FAIL] party_statistics - Unknown error (1008ms)
+[11:59:48]   Testing party_get...
+[11:59:49]     [FAIL] party_get - Unknown error (1036ms)
+[11:59:49]   Testing party_update...
+[11:59:50]     [FAIL] party_update - Unknown error (1049ms)
+[11:59:50]   Testing customer_create...
+[11:59:51]     [PASS] customer_create (936ms)
+[11:59:51]   Testing customer_list...
+[11:59:54]     [PASS] customer_list (2884ms)
+[11:59:54]   Testing party_get_by_code...
+[11:59:55]     [FAIL] party_get_by_code - Unknown error (1023ms)
+[11:59:55]   Testing party_search...
+[11:59:56]     [FAIL] party_search - Unknown error (1010ms)
+[11:59:56]   Testing vendor_create...
+[11:59:57]     [PASS] vendor_create (962ms)
+[11:59:57]   Testing get_fields_for_party_type...
+[11:59:58]     [FAIL] get_fields_for_party_type - Unknown error (605ms)
+[11:59:58]     [SKIP] party_delete - No party created for deletion test
+
+================================================================================
+WAREHOUSE FUNCTIONS
+================================================================================
+[11:59:58]   Testing warehouse-create...
+[11:59:59]     [FAIL] warehouse-create - ValidationError (957ms)
+[11:59:59]   Testing warehouse-list...
+[12:00:02]     [PASS] warehouse-list (3442ms)
+[12:00:02]   Testing warehouse-statistics...
+[12:00:06]     [PASS] warehouse-statistics (3657ms)
+[12:00:06]   Testing warehouse-search...
+[12:00:09]     [PASS] warehouse-search (3210ms)
+[12:00:09]     [SKIP] warehouse-delete - No warehouse created for deletion test
+
+================================================================================
+INVENTORY FUNCTIONS
+================================================================================
+[12:00:09]   Testing inventory-expiring...
+[12:00:10]     [PASS] inventory-expiring (913ms)
+[12:00:10]   Testing inventory-balance...
+[12:00:11]     [FAIL] inventory-balance - ValidationError (959ms)
+
+================================================================================
+ACCOUNTING FUNCTIONS
+================================================================================
+[12:00:11]   Testing account_create...
+[12:00:12]     [PASS] account_create (975ms)
+[12:00:12]   Testing account_list...
+[12:00:17]     [PASS] account_list (4601ms)
+[12:00:17]   Testing account_update...
+[12:00:17]     [FAIL] account_update - Unknown error (497ms)
+[12:00:17]   Testing journal_entry_list...
+[12:00:19]     [PASS] journal_entry_list (2294ms)
+
+================================================================================
+INVOICE/BILL FUNCTIONS
+================================================================================
+[12:00:19]   Testing invoice_list...
+[12:00:22]     [PASS] invoice_list (2548ms)
+[12:00:22]   Testing bill_list...
+[12:00:25]     [PASS] bill_list (2618ms)
+
+================================================================================
+REPORTING FUNCTIONS
+================================================================================
+[12:00:25]   Testing customer_aging...
+[12:00:25]     [FAIL] customer_aging - Unknown operation: REPORT (749ms)
+[12:00:25]   Testing vendor_aging...
+[12:00:26]     [FAIL] vendor_aging - Unknown operation: REPORT (897ms)
+[12:00:26]   Testing cycle_count_report...
+[12:00:27]     [FAIL] cycle_count_report - Unknown operation: REPORT (934ms)
+
+================================================================================
+ASSET FUNCTIONS
+================================================================================
+[12:00:27]   Testing asset_create...
+[12:00:28]     [FAIL] asset_create - Asset code must be 20 characters or less (905ms)
+[12:00:28]   Testing asset_list...
+[12:00:31]     [PASS] asset_list (3390ms)
+[12:00:31]   Testing asset_get...
+[12:00:32]     [FAIL] asset_get - Either asset_code or asset_id is required (796ms)
+[12:00:32]     [SKIP] asset_update - No asset created for update test
+[12:00:32]   Testing asset_category_manage...
+[12:00:33]     [FAIL] asset_category_manage - Missing required fields: asset_category_code, asset_category_name (919ms)
+[12:00:33]   Testing asset_location_manage...
+[12:00:34]     [FAIL] asset_location_manage - Missing required fields: asset_location_code, asset_location_name (929ms)
+
+================================================================================
+BANK ACCOUNT FUNCTIONS
+================================================================================
+[12:00:34]   Testing bank_account_create...
+[12:00:35]     [FAIL] bank_account_create - bank_name and account_number are required (914ms)
+
+================================================================================
+CURRENCY & EXCHANGE RATE FUNCTIONS
+================================================================================
+[12:00:35]   Testing currency_manage...
+[12:00:36]     [PASS] currency_manage (973ms)
+[12:00:36]   Testing exchange_rate_manage...
+[12:00:37]     [FAIL] exchange_rate_manage - Missing required fields: exchange_rate_code, exchange_rate_name (759ms)
+
+================================================================================
+POSTING QUEUE FUNCTIONS
+================================================================================
+[12:00:37]   Testing posting_queue_manage...
+[12:00:38]     [FAIL] posting_queue_manage - Missing required fields: posting_queue_code, posting_queue_name (865ms)
+[12:00:38]   Testing record_pending_posting...
+[12:00:39]     [FAIL] record_pending_posting - Missing required field: operation (894ms)
+[12:00:39]   Testing record_posting_failure...
+[12:00:39]     [FAIL] record_posting_failure - Missing required field: operation (857ms)
+[12:00:39]   Testing mark_posting_success...
+[12:00:40]     [FAIL] mark_posting_success - Missing required field: operation (824ms)
+
+================================================================================
+TRANSACTION FUNCTIONS - FINANCIAL
+================================================================================
+[12:00:40]   Testing invoice_create...
+[12:00:41]     [FAIL] invoice_create - Missing required fields: invoice_code, invoice_name (796ms)
+[12:00:41]   Testing bill_create...
+[12:00:42]     [FAIL] bill_create - Missing required fields: bill_code, bill_name (805ms)
+[12:00:42]   Testing journal_entry_create...
+[12:00:43]     [FAIL] journal_entry_create - Missing required fields: journal_entry_code, journal_entry_name (766ms)
+[12:00:43]   Testing payment_make...
+[12:00:43]     [FAIL] payment_make - Missing required fields: payment_code, payment_name (775ms)
+[12:00:43]   Testing payment_receive...
+[12:00:44]     [FAIL] payment_receive - Missing required fields: payment_code, payment_name (774ms)
+[12:00:44]   Testing cash_receipt_create...
+[12:00:45]     [FAIL] cash_receipt_create - Unknown error (1230ms)
+[12:00:45]   Testing sales_invoice_create...
+[12:00:46]     [FAIL] sales_invoice_create - Either sales_order_id OR direct invoice lines required (827ms)
+
+================================================================================
+TRANSACTION FUNCTIONS - MULTICURRENCY
+================================================================================
+[12:00:46]   Testing sales_invoice_create_multicurrency...
+[12:00:47]     [FAIL] sales_invoice_create_multicurrency - Unknown error (872ms)
+[12:00:47]   Testing bill_create_multicurrency...
+[12:00:48]     [FAIL] bill_create_multicurrency - Unknown error (806ms)
+[12:00:48]   Testing payment_make_multicurrency...
+[12:00:49]     [FAIL] payment_make_multicurrency - Unknown error (759ms)
+[12:00:49]   Testing payment_receive_multicurrency...
+[12:00:49]     [FAIL] payment_receive_multicurrency - Unknown error (810ms)
+
+================================================================================
+ORDER FUNCTIONS - PURCHASE & SALES
+================================================================================
+[12:00:49]   Testing purchase_order_create...
+[12:00:50]     [FAIL] purchase_order_create - vendor_code is required (685ms)
+[12:00:50]   Testing sales_order_create...
+[12:00:51]     [FAIL] sales_order_create - organization_id and customer_id are required (832ms)
+
+================================================================================
+INVENTORY MOVEMENT FUNCTIONS
+================================================================================
+[12:00:51]   Testing inventory_adjustment_create...
+[12:00:52]     [FAIL] inventory_adjustment_create - Unknown error (807ms)
+[12:00:52]   Testing goods_receipt_create...
+[12:00:53]     [FAIL] goods_receipt_create - Unknown error (905ms)
+[12:00:53]   Testing goods_issue_create...
+[12:00:54]     [FAIL] goods_issue_create - At least one line item is required (814ms)
+[12:00:54]   Testing goods_return_create...
+[12:00:54]     [FAIL] goods_return_create - Unknown error (489ms)
+
+================================================================================
+CYCLE COUNTING FUNCTIONS
+================================================================================
+[12:00:54]   Testing cycle_count_plan_create...
+[12:00:55]     [FAIL] cycle_count_plan_create - Missing required fields: cycle_count_sheet_code, cycle_count_sheet_name (948ms)
+[12:00:55]     [SKIP] cycle_count_sheet_generate - No cycle count plan created
+[12:00:55]     [SKIP] cycle_count_sheet_update - No cycle count sheet generated
+[12:00:55]     [SKIP] cycle_count_sheet_complete - No cycle count sheet generated
+[12:00:55]   Testing cycle_count_variance_review...
+[12:00:56]     [FAIL] cycle_count_variance_review - Unknown operation: REVIEW (952ms)
+
+================================================================================
+FINANCIAL OPERATIONS
+================================================================================
+[12:00:56]     [SKIP] journal_entry_reverse - Requires existing journal entry - complex setup
+[12:00:56]   Testing currency_revaluation...
+[12:00:57]     [FAIL] currency_revaluation - Unknown operation: REVALUE (785ms)
+[12:00:57]   Testing depreciation_calculate...
+[12:00:58]     [FAIL] depreciation_calculate - Unknown operation: CALCULATE (999ms)
+[12:00:58]   Testing depreciation_run...
+[12:00:59]     [FAIL] depreciation_run - Unknown operation: RUN (816ms)
+[12:00:59]   Testing reconciliation_auto_match...
+[12:00:59]     [FAIL] reconciliation_auto_match - Unknown operation: AUTO_MATCH (881ms)
+[12:00:59]     [SKIP] bank_statement_import - No bank account created
+[12:00:59]   Testing multicurrency_reporting...
+[12:01:00]     [FAIL] multicurrency_reporting - Unknown operation: REPORT (749ms)
+
+================================================================================
+UTILITY FUNCTIONS
+================================================================================
+[12:01:00]   Testing erp-validate-industry-templates...
+[12:01:01]     [FAIL] erp-validate-industry-templates - Unknown error (826ms)
+[12:01:01]   Testing get-code...
+[12:01:02]     [FAIL] get-code - Missing required field in data: code (758ms)
+
+================================================================================
+INVENTORY MICROSERVICES
+================================================================================
+[12:01:02]   Testing inventory-receipt...
+[12:01:03]     [FAIL] inventory-receipt - ValidationError (928ms)
+[12:01:03]   Testing inventory-issue...
+[12:01:04]     [FAIL] inventory-issue - ValidationError (1035ms)
+[12:01:04]   Testing inventory-adjustment...
+[12:01:05]     [FAIL] inventory-adjustment - ValidationError (1012ms)
+[12:01:05]     [SKIP] inventory-transfer - Requires two warehouse locations
+[12:01:05]   Testing inventory-reserve...
+[12:01:06]     [FAIL] inventory-reserve - ValidationError (934ms)
+[12:01:06]   Testing inventory-release...
+[12:01:07]     [FAIL] inventory-release - ValidationError (948ms)
+
+================================================================================
+TEST SUMMARY
+================================================================================
+Total Functions Tested: 81
+Tests Run: 71
+Passed: 14 (19.7%)
+Failed: 57 (80.3%)
+Skipped: 10
+Test Coverage: 87.7%
+
+================================================================================
+FAILED TESTS (57)
+================================================================================
+  [1] create_product                           - Invalid operation
+  [2] products_get                             - Unknown error
+  [3] create_party                             - Required: party_types (non-empty list)
+  [4] party_list                               - Unknown error
+  [5] party_statistics                         - Unknown error
+  [6] party_get                                - Unknown error
+  [7] party_update                             - Unknown error
+  [8] party_get_by_code                        - Unknown error
+  [9] party_search                             - Unknown error
+  [10] get_fields_for_party_type                - Unknown error
+  [11] warehouse-create                         - ValidationError
+  [12] inventory-balance                        - ValidationError
+  [13] account_update                           - Unknown error
+  [14] customer_aging                           - Unknown operation: REPORT
+  [15] vendor_aging                             - Unknown operation: REPORT
+  [16] cycle_count_report                       - Unknown operation: REPORT
+  [17] asset_create                             - Asset code must be 20 characters or less
+  [18] asset_get                                - Either asset_code or asset_id is required
+  [19] asset_category_manage                    - Missing required fields: asset_category_code, asset_category_name
+  [20] asset_location_manage                    - Missing required fields: asset_location_code, asset_location_name
+  [21] bank_account_create                      - bank_name and account_number are required
+  [22] exchange_rate_manage                     - Missing required fields: exchange_rate_code, exchange_rate_name
+  [23] posting_queue_manage                     - Missing required fields: posting_queue_code, posting_queue_name
+  [24] record_pending_posting                   - Missing required field: operation
+  [25] record_posting_failure                   - Missing required field: operation
+  [26] mark_posting_success                     - Missing required field: operation
+  [27] invoice_create                           - Missing required fields: invoice_code, invoice_name
+  [28] bill_create                              - Missing required fields: bill_code, bill_name
+  [29] journal_entry_create                     - Missing required fields: journal_entry_code, journal_entry_name
+  [30] payment_make                             - Missing required fields: payment_code, payment_name
+  [31] payment_receive                          - Missing required fields: payment_code, payment_name
+  [32] cash_receipt_create                      - Unknown error
+  [33] sales_invoice_create                     - Either sales_order_id OR direct invoice lines required
+  [34] sales_invoice_create_multicurrency       - Unknown error
+  [35] bill_create_multicurrency                - Unknown error
+  [36] payment_make_multicurrency               - Unknown error
+  [37] payment_receive_multicurrency            - Unknown error
+  [38] purchase_order_create                    - vendor_code is required
+  [39] sales_order_create                       - organization_id and customer_id are required
+  [40] inventory_adjustment_create              - Unknown error
+  [41] goods_receipt_create                     - Unknown error
+  [42] goods_issue_create                       - At least one line item is required
+  [43] goods_return_create                      - Unknown error
+  [44] cycle_count_plan_create                  - Missing required fields: cycle_count_sheet_code, cycle_count_sheet_name
+  [45] cycle_count_variance_review              - Unknown operation: REVIEW
+  [46] currency_revaluation                     - Unknown operation: REVALUE
+  [47] depreciation_calculate                   - Unknown operation: CALCULATE
+  [48] depreciation_run                         - Unknown operation: RUN
+  [49] reconciliation_auto_match                - Unknown operation: AUTO_MATCH
+  [50] multicurrency_reporting                  - Unknown operation: REPORT
+  [51] erp-validate-industry-templates          - Unknown error
+  [52] get-code                                 - Missing required field in data: code
+  [53] inventory-receipt                        - ValidationError
+  [54] inventory-issue                          - ValidationError
+  [55] inventory-adjustment                     - ValidationError
+  [56] inventory-reserve                        - ValidationError
+  [57] inventory-release                        - ValidationError
+
+Completed: 2025-11-06 12:01:07
+Total Duration: 86.5s
+================================================================================
+
+Results saved: C:/aws/test_results_comprehensive_20251106_120107.json

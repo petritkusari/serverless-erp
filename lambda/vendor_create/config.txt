@@ -1,0 +1,21 @@
+Function Name: vendor_create
+Runtime: Python 3.12
+Handler: lambda_function.lambda_handler
+Architecture: ARM64
+Memory: 512 MB
+Timeout: 30 seconds
+IAM Role: ERP-Lambda-Execution-Role
+
+Environment Variables:
+  ERP_BUCKET: erp-serv-acc-dev-europe-frankfurt
+
+Required S3 Permissions:
+  - s3:GetObject on master-data/vendors/*
+  - s3:PutObject on master-data/vendors/*
+  - s3:GetObject on master-data/accounts/*
+  - s3:PutObject on indexes/vendors-by-status/*
+  - s3:PutObject on audit-logs/*/*/*/*
+
+Description:
+Creates vendor master records for accounts payable (AP) management.
+Validates vendor code, AP account, and creates indexes for fast lookups.

@@ -1,0 +1,51 @@
+====================================================================================================
+IMPROVED FINAL COMPREHENSIVE TEST - QUICK WIN FIXES
+====================================================================================================
+Organization ID: org-c3ba6548 (static per RULE #2)
+Region: eu-central-1
+Started: 2025-11-04 15:05:23
+====================================================================================================
+
+Discovering all Lambda functions...
+Total functions found: 86
+Obsolete functions excluded: 2 (create_organization, get_organization)
+Valid functions to test: 84
+
+
+Fetching existing test data from S3...
+  Found product: prd-073d4d435c65
+  Found party: pty-19c055c1f68a
+  Found asset: ASSET-1762256203
+
+====================================================================================================
+PRODUCT FUNCTIONS
+====================================================================================================
+  create_product                                     [PASS] (521ms)
+[PASS] (521ms)
+  products_get                                       [PASS] (1513ms)
+[PASS] (1513ms)
+  update_product                                     [SKIP] Function only supports CREATE operation
+
+====================================================================================================
+PARTY FUNCTIONS
+====================================================================================================
+  create_party                                       [PASS] (731ms)
+[PASS] (731ms)
+  party_list                                         [PASS] (405ms)
+[PASS] (405ms)
+  party_statistics                                   [PASS] (409ms)
+[PASS] (409ms)
+  party_get                                          [PASS] (389ms)
+[PASS] (389ms)
+  party_update                                       [PASS] (418ms)
+[PASS] (418ms)
+  customer_create                                    [PASS] (225ms)
+[PASS] (225ms)
+  customer_list                                      [PASS] (608ms)
+[PASS] (608ms)
+Traceback (most recent call last):
+  File "C:\aws\scripts\improved_final_test.py", line 1204, in <module>
+    run_final_tests()
+  File "C:\aws\scripts\improved_final_test.py", line 330, in run_final_tests
+    if test_data["party_code"]:
+KeyError: 'party_code'

@@ -1,0 +1,275 @@
+"""
+Asset List Lambda Function
+Lists and searches fixed assets with advanced filtering
+"""
+
+import json
+import boto3
+import os
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _list_s3_objects(prefix):
+    """List objects in S3 with pagination"""
+    objects = []
+    paginator = s3.get_paginator('list_objects_v2')
+
+    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+        if 'Contents' in page:
+            objects.extend(page['Contents'])
+
+    return objects
+
+def apply_filters(assets, filters):
+    """Apply filters to asset list"""
+
+    filtered = []
+
+    for asset in assets:
+        # Status filter
+        if 'status' in filters:
+            if asset.get('status') != filters['status']:
+                continue
+
+        # Category filter
+        if 'category_code' in filters:
+            if asset.get('asset_category', {}).get('category_code') != filters['category_code']:
+                continue
+
+        # Location filter
+        if 'location_code' in filters:
+            if asset.get('location_info', {}).get('location_code') != filters['location_code']:
+                continue
+
+        # Asset type filter
+        if 'asset_type' in filters:
+            if asset.get('asset_type') != filters['asset_type']:
+                continue
+
+        # Department filter
+        if 'department_code' in filters:
+            if asset.get('assignment_info', {}).get('department_code') != filters['department_code']:
+                continue
+
+        # Cost center filter
+        if 'cost_center_code' in filters:
+            if asset.get('assignment_info', {}).get('cost_center_code') != filters['cost_center_code']:
+                continue
+
+        # Date range filter (acquisition date)
+        if 'acquisition_date_from' in filters:
+            if asset.get('acquisition_info', {}).get('acquisition_date', '') < filters['acquisition_date_from']:
+                continue
+
+        if 'acquisition_date_to' in filters:
+            if asset.get('acquisition_info', {}).get('acquisition_date', '') > filters['acquisition_date_to']:
+                continue
+
+        # Cost range filter
+        if 'cost_min' in filters:
+            if asset.get('cost_info', {}).get('total_cost_base', 0) < filters['cost_min']:
+                continue
+
+        if 'cost_max' in filters:
+            if asset.get('cost_info', {}).get('total_cost_base', 0) > filters['cost_max']:
+                continue
+
+        # NBV filter (for a specific book)
+        if 'nbv_min' in filters or 'nbv_max' in filters:
+            book = filters.get('book', 'BOOK')
+            nbv = asset.get('current_values', {}).get(book, {}).get('net_book_value', 0)
+
+            if 'nbv_min' in filters and nbv < filters['nbv_min']:
+                continue
+            if 'nbv_max' in filters and nbv > filters['nbv_max']:
+                continue
+
+        # Search by name (case-insensitive partial match)
+        if 'search_name' in filters:
+            search_term = filters['search_name'].lower()
+            asset_name = asset.get('asset_name', '').lower()
+            description = asset.get('description', '').lower()
+            if search_term not in asset_name and search_term not in description:
+                continue
+
+        # Search by serial number
+        if 'serial_number' in filters:
+            if asset.get('physical_info', {}).get('serial_number', '') != filters['serial_number']:
+                continue
+
+        # Search by tag number
+        if 'tag_number' in filters:
+            if asset.get('physical_info', {}).get('tag_number', '') != filters['tag_number']:
+                continue
+
+        filtered.append(asset)
+
+    return filtered
+
+def lambda_handler(event, context):
+    """
+    List Fixed Assets
+
+    Input:
+    {
+        "organization_id": "ORG001",
+        "filters": {
+            "status": "IN_SERVICE",
+            "category_code": "COMPUTER_EQUIP",
+            "location_code": "DC01",
+            "acquisition_date_from": "2025-01-01",
+            "cost_min": 1000,
+            "search_name": "server"
+        },
+        "sort_by": "acquisition_date",
+        "sort_order": "desc",
+        "limit": 100,
+        "include_summary": true
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if 'body' in event:
+                payload = json.loads(event['body'])
+            else:
+                payload = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid input format'})
+            }
+
+        # Validate required fields
+        if 'organization_id' not in payload:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'organization_id is required'})
+            }
+
+        org_id = payload['organization_id']
+        filters = payload.get('filters', {})
+        sort_by = payload.get('sort_by', 'asset_number')
+        sort_order = payload.get('sort_order', 'asc')
+        limit = payload.get('limit', 1000)
+        include_summary = payload.get('include_summary', False)
+
+        # Use index if filter is category or location
+        if 'category_code' in filters and len(filters) == 1:
+            prefix = f"indexes/assets-by-category/{org_id}/{filters['category_code']}/"
+        elif 'location_code' in filters and len(filters) == 1:
+            prefix = f"indexes/assets-by-location/{org_id}/{filters['location_code']}/"
+        elif 'status' in filters and len(filters) == 1:
+            prefix = f"indexes/assets-by-status/{org_id}/{filters['status']}/"
+        else:
+            # Full scan
+            prefix = f"master-data/fixed-assets/{org_id}/"
+
+        # Get asset list
+        objects = _list_s3_objects(prefix)
+
+        assets = []
+        for obj in objects:
+            if not obj['Key'].endswith('.json'):
+                continue
+
+            # If using index, need to get actual asset
+            if '/indexes/' in obj['Key']:
+                index_data = _get_json(obj['Key'])
+                if not index_data:
+                    continue
+                asset_key = f"master-data/fixed-assets/{org_id}/{index_data['asset_id']}.json"
+                asset = _get_json(asset_key)
+            else:
+                asset = _get_json(obj['Key'])
+
+            if asset:
+                assets.append(asset)
+
+        # Apply filters
+        if filters:
+            assets = apply_filters(assets, filters)
+
+        # Sort
+        sort_paths = {
+            'asset_number': lambda a: a.get('asset_number', ''),
+            'asset_name': lambda a: a.get('asset_name', ''),
+            'acquisition_date': lambda a: a.get('acquisition_info', {}).get('acquisition_date', ''),
+            'cost': lambda a: a.get('cost_info', {}).get('total_cost_base', 0),
+            'nbv': lambda a: a.get('current_values', {}).get('BOOK', {}).get('net_book_value', 0),
+            'location': lambda a: a.get('location_info', {}).get('location_code', ''),
+            'category': lambda a: a.get('asset_category', {}).get('category_code', '')
+        }
+
+        if sort_by in sort_paths:
+            assets.sort(key=sort_paths[sort_by], reverse=(sort_order == 'desc'))
+
+        # Apply limit
+        total_count = len(assets)
+        assets = assets[:limit]
+
+        # Calculate summary if requested
+        summary = None
+        if include_summary:
+            total_cost = sum(a.get('cost_info', {}).get('total_cost_base', 0) for a in assets)
+            total_nbv_book = sum(a.get('current_values', {}).get('BOOK', {}).get('net_book_value', 0) for a in assets)
+            total_accum_depr = sum(a.get('current_values', {}).get('BOOK', {}).get('accumulated_depreciation', 0) for a in assets)
+
+            # Count by status
+            status_counts = {}
+            for a in assets:
+                status = a.get('status', 'UNKNOWN')
+                status_counts[status] = status_counts.get(status, 0) + 1
+
+            # Count by category
+            category_counts = {}
+            for a in assets:
+                cat = a.get('asset_category', {}).get('category_code', 'UNKNOWN')
+                category_counts[cat] = category_counts.get(cat, 0) + 1
+
+            summary = {
+                'total_assets': total_count,
+                'total_cost': round(total_cost, 2),
+                'total_net_book_value': round(total_nbv_book, 2),
+                'total_accumulated_depreciation': round(total_accum_depr, 2),
+                'by_status': status_counts,
+                'by_category': category_counts
+            }
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'count': len(assets),
+                'total_count': total_count,
+                'assets': assets,
+                'summary': summary
+            })
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }

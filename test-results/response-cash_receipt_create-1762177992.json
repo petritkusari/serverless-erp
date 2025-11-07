@@ -1,0 +1,1 @@
+{"statusCode": 500, "body": "{\"error\": \"An error occurred (StateMachineDoesNotExist) when calling the StartExecution operation: State Machine Does Not Exist: 'arn:aws:states:eu-central-1:838559287915:stateMachine:JournalEntryPostingWorkflow'\", \"error_type\": \"StateMachineDoesNotExist\"}"}

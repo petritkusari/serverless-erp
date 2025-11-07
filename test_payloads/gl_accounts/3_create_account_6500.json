@@ -1,0 +1,11 @@
+{
+  "organization_id": "org-c3ba6548",
+  "account_code": "6500",
+  "account_name": "Depreciation Expense",
+  "account_type": "Expense",
+  "normal_balance": "Debit",
+  "is_active": true,
+  "is_system_account": false,
+  "description": "Depreciation expense on fixed assets",
+  "currency_code": "EUR"
+}

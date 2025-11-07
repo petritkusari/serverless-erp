@@ -1,0 +1,14 @@
+{
+  "bank_account_id": "bank-001",
+  "account_number": "123456789",
+  "account_name": "Operating Account",
+  "bank_name": "Test Bank",
+  "account_type": "CHECKING",
+  "currency": "USD",
+  "gl_account_code": "1010",
+  "organization_id": "org-c3ba6548",
+  "active": true,
+  "current_balance": 11235.00,
+  "created_at": "2025-11-01T00:00:00Z",
+  "updated_at": "2025-11-03T00:00:00Z"
+}

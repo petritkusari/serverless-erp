@@ -1,0 +1,651 @@
+"""
+Sales Order Create Lambda Function
+Pure S3 Serverless ERP - Phase 3A
+
+Creates and manages sales orders with:
+- Customer linkage
+- Multi-line order items
+- Pricing and discount calculation
+- Tax calculation
+- Order status workflow
+- Fulfillment tracking
+"""
+
+import json
+import boto3
+import os
+from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
+import secrets
+
+s3_client = boto3.client('s3')
+lambda_client = boto3.client('lambda')
+
+BUCKET_NAME = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+
+# Order status constants
+STATUS_DRAFT = 'DRAFT'
+STATUS_CONFIRMED = 'CONFIRMED'
+STATUS_PARTIALLY_FULFILLED = 'PARTIALLY_FULFILLED'
+STATUS_FULFILLED = 'FULFILLED'
+STATUS_CANCELLED = 'CANCELLED'
+
+# Order types
+ORDER_TYPE_STANDARD = 'STANDARD'
+ORDER_TYPE_RUSH = 'RUSH'
+ORDER_TYPE_SAMPLE = 'SAMPLE'
+ORDER_TYPE_EXPORT = 'EXPORT'
+
+# Payment terms
+PAYMENT_TERMS = {
+    'NET_30': 30,
+    'NET_60': 60,
+    'NET_90': 90,
+    'COD': 0,  # Cash on Delivery
+    'CIA': 0,  # Cash in Advance
+    'DUE_ON_RECEIPT': 0
+}
+
+# Tax rates (can be moved to master data)
+TAX_RATES = {
+    'VAT_20': Decimal('0.20'),
+    'VAT_19': Decimal('0.19'),
+    'VAT_10': Decimal('0.10'),
+    'VAT_5': Decimal('0.05'),
+    'EXEMPT': Decimal('0.00'),
+    'NONE': Decimal('0.00')
+}
+
+
+def lambda_handler(event, context):
+    """
+    Main Lambda handler for sales order operations
+
+    Operations:
+    - CREATE: Create new sales order
+    - UPDATE: Update existing order (if not fulfilled)
+    - CONFIRM: Confirm draft order
+    - CANCEL: Cancel order
+    - GET: Retrieve order details
+    """
+
+    try:
+        print(f"Event received: {json.dumps(event)}")
+
+        # Parse request
+        if isinstance(event.get('body'), str):
+            body = json.loads(event['body'])
+        else:
+            body = event.get('body', event)
+
+        operation = body.get('operation', 'CREATE')
+
+        if operation == 'CREATE':
+            return create_sales_order(body)
+        elif operation == 'UPDATE':
+            return update_sales_order(body)
+        elif operation == 'CONFIRM':
+            return confirm_sales_order(body)
+        elif operation == 'CANCEL':
+            return cancel_sales_order(body)
+        elif operation == 'GET':
+            return get_sales_order(body)
+        elif operation == 'RECORD_FULFILLMENT':
+            return record_fulfillment(body)
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({
+                    'error': 'Invalid operation',
+                    'valid_operations': ['CREATE', 'UPDATE', 'CONFIRM', 'CANCEL', 'GET', 'RECORD_FULFILLMENT']
+                })
+            }
+
+    except Exception as e:
+        print(f"Error in lambda_handler: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': str(e),
+                'error_type': type(e).__name__
+            })
+        }
+
+
+def create_sales_order(data):
+    """Create a new sales order"""
+
+    # Extract required fields
+    organization_id = data.get('organization_id')
+    customer_id = data.get('customer_id')
+    order_date = data.get('order_date', get_current_date())
+
+    if not organization_id or not customer_id:
+        raise ValueError("organization_id and customer_id are required")
+
+    # Generate IDs
+    order_id = f"so-{secrets.token_hex(6)}"
+    order_number = generate_order_number(organization_id)
+
+    print(f"Creating sales order: {order_number} (ID: {order_id})")
+
+    # Extract optional fields
+    requested_delivery_date = data.get('requested_delivery_date')
+    order_type = data.get('order_type', ORDER_TYPE_STANDARD)
+    payment_terms = data.get('payment_terms', 'NET_30')
+    currency = data.get('currency', 'EUR')
+    status = data.get('status', STATUS_CONFIRMED)  # Default to CONFIRMED
+    notes = data.get('notes', '')
+
+    # Get user context
+    user_context = data.get('user_context', {})
+    created_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    # Process order lines
+    lines = data.get('lines', [])
+    if not lines:
+        raise ValueError("At least one order line is required")
+
+    processed_lines = []
+    total_quantity_ordered = Decimal('0')
+    subtotal = Decimal('0')
+    total_discount = Decimal('0')
+    total_tax = Decimal('0')
+
+    for idx, line in enumerate(lines):
+        processed_line = process_order_line(
+            line,
+            idx + 1,
+            organization_id,
+            currency
+        )
+        processed_lines.append(processed_line)
+
+        total_quantity_ordered += Decimal(processed_line['quantity_ordered'])
+        subtotal += Decimal(processed_line['line_total'])
+        total_discount += Decimal(processed_line['discount_amount'])
+        total_tax += Decimal(processed_line['tax_amount'])
+
+    total_amount = subtotal + total_tax
+
+    # Build sales order document
+    sales_order = {
+        'sales_order_id': order_id,
+        'order_number': order_number,
+        'organization_id': organization_id,
+        'customer_id': customer_id,
+        'order_date': order_date,
+        'requested_delivery_date': requested_delivery_date,
+        'status': status,
+        'order_type': order_type,
+        'payment_terms': payment_terms,
+        'currency': currency,
+        'notes': notes,
+
+        'lines': processed_lines,
+
+        'totals': {
+            'subtotal': str(subtotal.quantize(Decimal('0.01'))),
+            'total_discount': str(total_discount.quantize(Decimal('0.01'))),
+            'total_tax': str(total_tax.quantize(Decimal('0.01'))),
+            'total_amount': str(total_amount.quantize(Decimal('0.01')))
+        },
+
+        'fulfillment': {
+            'fulfillment_status': 'UNFULFILLED',
+            'goods_issue_ids': [],
+            'total_quantity_ordered': str(total_quantity_ordered),
+            'total_quantity_fulfilled': '0',
+            'total_quantity_remaining': str(total_quantity_ordered),
+            'fulfillment_percentage': 0.0
+        },
+
+        'metadata': {
+            'created_at': get_current_timestamp(),
+            'created_by': created_by,
+            'updated_at': get_current_timestamp(),
+            'updated_by': created_by,
+            'version': 1
+        }
+    }
+
+    # Save to S3
+    save_sales_order(sales_order)
+
+    print(f"Sales order created successfully: {order_number}")
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': 'Sales order created successfully',
+            'sales_order_id': order_id,
+            'order_number': order_number,
+            'status': status,
+            'total_amount': str(total_amount.quantize(Decimal('0.01'))),
+            'currency': currency,
+            'sales_order': sales_order
+        }, default=str)
+    }
+
+
+def process_order_line(line, line_number, organization_id, currency):
+    """Process a single order line with pricing and tax calculations"""
+
+    product_id = line.get('product_id')
+    if not product_id:
+        raise ValueError(f"Line {line_number}: product_id is required")
+
+    # Get product details
+    product = get_product(organization_id, product_id)
+
+    # Quantities
+    quantity_ordered = Decimal(str(line.get('quantity_ordered', 0)))
+    if quantity_ordered <= 0:
+        raise ValueError(f"Line {line_number}: quantity_ordered must be greater than 0")
+
+    # Pricing
+    unit_price = Decimal(str(line.get('unit_price', product.get('standard_price', 0))))
+    if unit_price <= 0:
+        raise ValueError(f"Line {line_number}: unit_price must be greater than 0")
+
+    # Discount
+    discount_percentage = Decimal(str(line.get('discount_percentage', 0)))
+
+    # Calculate line total before discount
+    line_total_before_discount = (quantity_ordered * unit_price).quantize(Decimal('0.01'))
+
+    # Calculate discount amount
+    discount_amount = (line_total_before_discount * discount_percentage / Decimal('100')).quantize(Decimal('0.01'))
+
+    # Line total after discount
+    line_total = line_total_before_discount - discount_amount
+
+    # Tax calculation
+    tax_code = line.get('tax_code', product.get('tax_code', 'VAT_20'))
+    tax_rate = TAX_RATES.get(tax_code, Decimal('0.20'))
+    tax_amount = (line_total * tax_rate).quantize(Decimal('0.01'))
+
+    # Line total with tax
+    line_total_with_tax = line_total + tax_amount
+
+    # Build processed line
+    processed_line = {
+        'line_number': line_number,
+        'product_id': product_id,
+        'product_code': product.get('product_code', ''),
+        'description': line.get('description', product.get('product_name', '')),
+        'quantity_ordered': str(quantity_ordered),
+        'quantity_fulfilled': '0',
+        'quantity_remaining': str(quantity_ordered),
+        'unit_price': str(unit_price),
+        'discount_percentage': str(discount_percentage),
+        'discount_amount': str(discount_amount),
+        'line_total': str(line_total),
+        'tax_code': tax_code,
+        'tax_rate': str(tax_rate),
+        'tax_amount': str(tax_amount),
+        'line_total_with_tax': str(line_total_with_tax),
+        'notes': line.get('notes', '')
+    }
+
+    return processed_line
+
+
+def update_sales_order(data):
+    """Update an existing sales order (if not fulfilled)"""
+
+    order_id = data.get('sales_order_id')
+    if not order_id:
+        raise ValueError("sales_order_id is required")
+
+    # Get existing order
+    sales_order = get_sales_order_document(order_id)
+
+    # Check if order can be updated
+    if sales_order['status'] in [STATUS_FULFILLED, STATUS_CANCELLED]:
+        raise ValueError(f"Cannot update order in {sales_order['status']} status")
+
+    # Check if partially fulfilled
+    fulfillment_status = sales_order['fulfillment']['fulfillment_status']
+    if fulfillment_status != 'UNFULFILLED':
+        raise ValueError(f"Cannot update order that is {fulfillment_status}. Only unfulfilled orders can be updated.")
+
+    # Update allowed fields
+    updatable_fields = [
+        'requested_delivery_date', 'order_type', 'payment_terms',
+        'notes', 'status'
+    ]
+
+    for field in updatable_fields:
+        if field in data:
+            sales_order[field] = data[field]
+
+    # Update metadata
+    user_context = data.get('user_context', {})
+    updated_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    sales_order['metadata']['updated_at'] = get_current_timestamp()
+    sales_order['metadata']['updated_by'] = updated_by
+    sales_order['metadata']['version'] = sales_order['metadata'].get('version', 1) + 1
+
+    # Save updated order
+    save_sales_order(sales_order)
+
+    print(f"Sales order updated: {sales_order['order_number']}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Sales order updated successfully',
+            'sales_order': sales_order
+        }, default=str)
+    }
+
+
+def confirm_sales_order(data):
+    """Confirm a draft sales order"""
+
+    order_id = data.get('sales_order_id')
+    if not order_id:
+        raise ValueError("sales_order_id is required")
+
+    sales_order = get_sales_order_document(order_id)
+
+    if sales_order['status'] != STATUS_DRAFT:
+        raise ValueError(f"Only DRAFT orders can be confirmed. Current status: {sales_order['status']}")
+
+    sales_order['status'] = STATUS_CONFIRMED
+
+    # Update metadata
+    user_context = data.get('user_context', {})
+    updated_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    sales_order['metadata']['updated_at'] = get_current_timestamp()
+    sales_order['metadata']['updated_by'] = updated_by
+    sales_order['metadata']['confirmed_at'] = get_current_timestamp()
+    sales_order['metadata']['confirmed_by'] = updated_by
+
+    save_sales_order(sales_order)
+
+    print(f"Sales order confirmed: {sales_order['order_number']}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Sales order confirmed',
+            'sales_order': sales_order
+        }, default=str)
+    }
+
+
+def cancel_sales_order(data):
+    """Cancel a sales order"""
+
+    order_id = data.get('sales_order_id')
+    if not order_id:
+        raise ValueError("sales_order_id is required")
+
+    sales_order = get_sales_order_document(order_id)
+
+    if sales_order['status'] == STATUS_CANCELLED:
+        raise ValueError("Order is already cancelled")
+
+    if sales_order['status'] == STATUS_FULFILLED:
+        raise ValueError("Cannot cancel a fulfilled order")
+
+    # Check if partially fulfilled
+    fulfillment_status = sales_order['fulfillment']['fulfillment_status']
+    if fulfillment_status == 'PARTIALLY_FULFILLED':
+        # Allow cancellation but warn
+        sales_order['notes'] = sales_order.get('notes', '') + '\n[CANCELLED AFTER PARTIAL FULFILLMENT]'
+
+    sales_order['status'] = STATUS_CANCELLED
+
+    # Update metadata
+    user_context = data.get('user_context', {})
+    updated_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    sales_order['metadata']['updated_at'] = get_current_timestamp()
+    sales_order['metadata']['updated_by'] = updated_by
+    sales_order['metadata']['cancelled_at'] = get_current_timestamp()
+    sales_order['metadata']['cancelled_by'] = updated_by
+    sales_order['metadata']['cancellation_reason'] = data.get('reason', 'Not specified')
+
+    save_sales_order(sales_order)
+
+    print(f"Sales order cancelled: {sales_order['order_number']}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Sales order cancelled',
+            'sales_order': sales_order
+        }, default=str)
+    }
+
+
+def record_fulfillment(data):
+    """
+    Record fulfillment details when a goods issue is created
+    Called by goods_issue_create Lambda
+    """
+
+    order_id = data.get('sales_order_id')
+    goods_issue_id = data.get('goods_issue_id')
+    fulfillment_lines = data.get('fulfillment_lines', [])
+
+    if not order_id or not goods_issue_id:
+        raise ValueError("sales_order_id and goods_issue_id are required")
+
+    sales_order = get_sales_order_document(order_id)
+
+    # Update fulfillment tracking
+    if goods_issue_id not in sales_order['fulfillment']['goods_issue_ids']:
+        sales_order['fulfillment']['goods_issue_ids'].append(goods_issue_id)
+
+    # Update line-level fulfillment
+    total_fulfilled = Decimal('0')
+    total_ordered = Decimal('0')
+
+    for fulfillment_line in fulfillment_lines:
+        line_number = fulfillment_line['line_number']
+        qty_fulfilled = Decimal(str(fulfillment_line['quantity_fulfilled']))
+
+        # Find matching line
+        for line in sales_order['lines']:
+            if line['line_number'] == line_number:
+                current_fulfilled = Decimal(line['quantity_fulfilled'])
+                new_fulfilled = current_fulfilled + qty_fulfilled
+
+                line['quantity_fulfilled'] = str(new_fulfilled)
+                line['quantity_remaining'] = str(
+                    Decimal(line['quantity_ordered']) - new_fulfilled
+                )
+                break
+
+    # Calculate totals
+    for line in sales_order['lines']:
+        total_ordered += Decimal(line['quantity_ordered'])
+        total_fulfilled += Decimal(line['quantity_fulfilled'])
+
+    total_remaining = total_ordered - total_fulfilled
+    fulfillment_percentage = float((total_fulfilled / total_ordered * 100).quantize(Decimal('0.01')))
+
+    # Update fulfillment summary
+    sales_order['fulfillment']['total_quantity_fulfilled'] = str(total_fulfilled)
+    sales_order['fulfillment']['total_quantity_remaining'] = str(total_remaining)
+    sales_order['fulfillment']['fulfillment_percentage'] = fulfillment_percentage
+
+    # Update fulfillment status
+    if total_fulfilled == 0:
+        sales_order['fulfillment']['fulfillment_status'] = 'UNFULFILLED'
+    elif total_fulfilled < total_ordered:
+        sales_order['fulfillment']['fulfillment_status'] = 'PARTIALLY_FULFILLED'
+        sales_order['status'] = STATUS_PARTIALLY_FULFILLED
+    else:
+        sales_order['fulfillment']['fulfillment_status'] = 'FULFILLED'
+        sales_order['status'] = STATUS_FULFILLED
+
+    # Update metadata
+    sales_order['metadata']['updated_at'] = get_current_timestamp()
+    sales_order['metadata']['last_fulfillment_at'] = get_current_timestamp()
+
+    save_sales_order(sales_order)
+
+    print(f"Fulfillment recorded for order {sales_order['order_number']}: {fulfillment_percentage}% complete")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Fulfillment recorded',
+            'fulfillment_status': sales_order['fulfillment']['fulfillment_status'],
+            'fulfillment_percentage': fulfillment_percentage
+        }, default=str)
+    }
+
+
+def get_sales_order(data):
+    """Retrieve a sales order by ID"""
+
+    order_id = data.get('sales_order_id')
+    if not order_id:
+        raise ValueError("sales_order_id is required")
+
+    sales_order = get_sales_order_document(order_id)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'sales_order': sales_order
+        }, default=str)
+    }
+
+
+# ==================== HELPER FUNCTIONS ====================
+
+def get_product(organization_id, product_id):
+    """Get product details from S3"""
+    try:
+        key = f"master-data/products/{organization_id}/{product_id}.json"
+        response = s3_client.get_object(Bucket=BUCKET_NAME, Key=key)
+        product = json.loads(response['Body'].read().decode('utf-8'))
+        return product
+    except s3_client.exceptions.NoSuchKey:
+        # Return minimal product info if not found
+        return {
+            'product_id': product_id,
+            'product_name': 'Unknown Product',
+            'standard_price': 0,
+            'tax_code': 'VAT_20'
+        }
+    except Exception as e:
+        print(f"Error retrieving product {product_id}: {str(e)}")
+        return {
+            'product_id': product_id,
+            'product_name': 'Unknown Product',
+            'standard_price': 0,
+            'tax_code': 'VAT_20'
+        }
+
+
+def get_sales_order_document(order_id):
+    """Retrieve sales order document from S3"""
+
+    # Extract organization from order_id prefix or search
+    # For now, we'll search in the transactions folder
+    # In production, you'd want an index or pass organization_id
+
+    # Try common pattern: transactions/sales-orders/{org}/{year}/{month}/{order_id}.json
+    # We need to search or maintain an index
+
+    # Simplified: Try to extract from order structure
+    # Better approach: maintain a lightweight index
+
+    # For now, search by listing (not ideal for production)
+    try:
+        # List all sales order files (this is inefficient, use index in production)
+        prefix = "transactions/sales-orders/"
+        paginator = s3_client.get_paginator('list_objects_v2')
+
+        for page in paginator.paginate(Bucket=BUCKET_NAME, Prefix=prefix):
+            for obj in page.get('Contents', []):
+                if order_id in obj['Key']:
+                    response = s3_client.get_object(Bucket=BUCKET_NAME, Key=obj['Key'])
+                    return json.loads(response['Body'].read().decode('utf-8'))
+
+        raise ValueError(f"Sales order not found: {order_id}")
+
+    except Exception as e:
+        print(f"Error retrieving sales order {order_id}: {str(e)}")
+        raise
+
+
+def save_sales_order(sales_order):
+    """Save sales order document to S3"""
+
+    order_id = sales_order['sales_order_id']
+    organization_id = sales_order['organization_id']
+    order_date = sales_order['order_date']
+
+    # Parse date for folder structure
+    year, month, day = order_date.split('-')[:3]
+
+    # S3 key: transactions/sales-orders/{org}/{year}/{month}/{order_id}.json
+    key = f"transactions/sales-orders/{organization_id}/{year}/{month}/{order_id}.json"
+
+    s3_client.put_object(
+        Bucket=BUCKET_NAME,
+        Key=key,
+        Body=json.dumps(sales_order, indent=2, default=str),
+        ContentType='application/json'
+    )
+
+    print(f"Sales order saved to S3: {key}")
+
+
+def generate_order_number(organization_id):
+    """Generate unique sales order number: SO-YYYY-XXXXXX"""
+    year = datetime.utcnow().strftime('%Y')
+    random_part = secrets.token_hex(3).upper()
+    return f"SO-{year}-{random_part}"
+
+
+def get_current_date():
+    """Get current date in YYYY-MM-DD format"""
+    return datetime.utcnow().strftime('%Y-%m-%d')
+
+
+def get_current_timestamp():
+    """Get current timestamp in ISO format"""
+    return datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+# For local testing
+if __name__ == '__main__':
+    # Test event
+    test_event = {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "customer_id": "cust-test-001",
+        "order_date": "2025-10-28",
+        "requested_delivery_date": "2025-11-05",
+        "payment_terms": "NET_30",
+        "currency": "EUR",
+        "lines": [
+            {
+                "product_id": "prd-f345bab34ba4",
+                "quantity_ordered": 100,
+                "unit_price": 10.50,
+                "discount_percentage": 5.0,
+                "tax_code": "VAT_20"
+            }
+        ],
+        "user_context": {
+            "username": "test_user@example.com"
+        }
+    }
+
+    result = lambda_handler(test_event, None)
+    print(json.dumps(result, indent=2, default=str))

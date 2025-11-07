@@ -1,0 +1,90 @@
+{
+  "payment_id": "pmt-cust-dfbb9acd",
+  "payment_type": "customer",
+  "organization_id": "org-c3ba6548",
+  "payment_number": "PMT-2025-3BB334",
+  "payment_date": "2025-11-05",
+  "period": "2025-11",
+  "customer": {
+    "customer_id": "cust-fd72086f-4c3",
+    "customer_code": "CUST-MC-001",
+    "customer_name": "Global Tech Inc USA"
+  },
+  "payment_method": "wire_transfer",
+  "reference_number": "WIRE-2025-002",
+  "deposit_to_account": {
+    "account_code": "1000",
+    "account_name": "Cash"
+  },
+  "currency_info": {
+    "transaction_currency": "USD",
+    "base_currency": "EUR",
+    "exchange_rate": 0.865,
+    "exchange_rate_date": "2025-11-05",
+    "exchange_rate_source": "UNKNOWN"
+  },
+  "totals": {
+    "transaction_currency": {
+      "total_amount": 7500.0,
+      "applied_amount": 7500.0,
+      "unapplied_amount": 0.0,
+      "currency": "USD"
+    },
+    "base_currency": {
+      "total_amount": 6487.5,
+      "applied_amount": 6487.5,
+      "unapplied_amount": 6487.5,
+      "currency": "EUR"
+    }
+  },
+  "applied_to_invoices": [
+    {
+      "invoice_id": "inv-256199ff-5bd",
+      "invoice_number": "INV-2025-F20C05",
+      "applied_amount": 7500.0,
+      "invoice_total": 7500.0,
+      "remaining_balance": 0.0,
+      "fx_gain_loss": 37.5,
+      "fx_type": "LOSS"
+    }
+  ],
+  "fx_summary": {
+    "total_fx_gain": 0.0,
+    "total_fx_loss": 37.5,
+    "net_fx_impact": -37.5,
+    "fx_entries": [
+      {
+        "invoice_id": "inv-256199ff-5bd",
+        "invoice_number": "INV-2025-F20C05",
+        "fx_type": "LOSS",
+        "fx_amount": 37.5,
+        "fx_details": {
+          "transaction_currency": "USD",
+          "transaction_amount": 7500.0,
+          "base_currency": "EUR",
+          "invoice_rate": 0.87,
+          "payment_rate": 0.865,
+          "ar_base_amount": 6525.0,
+          "cash_base_amount": 6487.5,
+          "fx_gain_loss": 37.5,
+          "fx_type": "LOSS",
+          "calculation_date": "2025-11-05"
+        }
+      }
+    ]
+  },
+  "status": "cleared",
+  "journal_entry": {
+    "journal_entry_id": "je-68f90017-c79",
+    "posted": true,
+    "posted_at": "2025-10-30T19:04:05.937888Z"
+  },
+  "metadata": {
+    "created_by": "admin",
+    "created_at": "2025-10-30T19:04:05.063294Z",
+    "updated_at": "2025-10-30T19:04:05.063301Z",
+    "version": 1
+  },
+  "notes": "Payment with FX loss test",
+  "attachments": []
+}

@@ -1,0 +1,10 @@
+{
+  "organization_id": "ORG001",
+  "period": "2025-10",
+  "books": ["BOOK", "TAX"],
+  "asset_filter": {
+    "status": "IN_SERVICE"
+  },
+  "create_journal_entries": true,
+  "user_id": "admin"
+}

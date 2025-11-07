@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "APIGatewayUsagePlansAndKeys",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:POST",
+        "apigateway:GET",
+        "apigateway:PUT",
+        "apigateway:PATCH",
+        "apigateway:DELETE"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:eu-central-1::/usageplans",
+        "arn:aws:apigateway:eu-central-1::/usageplans/*",
+        "arn:aws:apigateway:eu-central-1::/apikeys",
+        "arn:aws:apigateway:eu-central-1::/apikeys/*",
+        "arn:aws:apigateway:eu-central-1::/restapis/*/stages/*/methods/*/*"
+      ]
+    }
+  ]
+}

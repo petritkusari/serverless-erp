@@ -1,0 +1,362 @@
+"""
+Cycle Count Plan Create Lambda
+Creates cycle counting schedules with ABC analysis-based frequency
+Enterprise-scale with idempotency, validation, and audit trails
+"""
+import json
+import os
+import sys
+import boto3
+import hashlib
+from datetime import datetime, timezone, timedelta
+from decimal import Decimal
+
+# Import from Lambda Layer (auto-mounted at /opt/python)
+from s3_paths import (
+    get_cycle_count_plan_path,
+    get_idempotency_path,
+    validate_path_structure
+)
+
+# AWS clients
+s3 = boto3.client('s3')
+
+# Environment variables
+BUCKET_NAME = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+def lambda_handler(event, context):
+    """
+    Create cycle count plan
+
+    Event structure:
+    {
+        "organization_id": "org-c3ba6548",
+        "plan_name": "Q1 2026 Cycle Count Plan",
+        "plan_type": "CONTINUOUS",
+        "frequency": "WEEKLY",
+        "zones": ["zone-picking-a", "zone-picking-b"],
+        "abc_classification": {
+            "A_items": {
+                "frequency": "WEEKLY",
+                "value_threshold_min": 10000
+            },
+            "B_items": {
+                "frequency": "MONTHLY",
+                "value_threshold_min": 1000,
+                "value_threshold_max": 9999
+            },
+            "C_items": {
+                "frequency": "QUARTERLY",
+                "value_threshold_max": 999
+            }
+        },
+        "start_date": "2026-01-01",
+        "user_context": {
+            "user_id": "user-abc123",
+            "user_name": "Jane Manager"
+        }
+    }
+    """
+    print(f"[INFO] Cycle count plan create started")
+    print(f"[DEBUG] Event: {json.dumps(event)}")
+
+    try:
+        # Extract and validate inputs
+        org_id = validate_organization_id(event.get('organization_id'))
+        plan_name = validate_plan_name(event.get('plan_name'))
+        plan_type = validate_plan_type(event.get('plan_type'))
+        frequency = validate_frequency(event.get('frequency'))
+        zones = validate_zones(event.get('zones', []))
+        abc_classification = validate_abc_classification(event.get('abc_classification'))
+        start_date = event.get('start_date', get_current_date())
+        user_context = event.get('user_context', {})
+
+        # Check idempotency
+        idempotency_key = generate_idempotency_key(org_id, plan_name, start_date)
+        existing_plan = check_idempotency(org_id, idempotency_key)
+        if existing_plan:
+            print(f"[INFO] Duplicate request detected, returning existing plan: {existing_plan['plan_id']}")
+            return success_response(existing_plan, 200)
+
+        # Generate plan ID
+        plan_id = generate_plan_id()
+
+        # Calculate next count date
+        next_count_date = calculate_next_count_date(start_date, frequency)
+
+        # Create plan object
+        plan = {
+            'plan_id': plan_id,
+            'organization_id': org_id,
+            'plan_name': plan_name,
+            'plan_type': plan_type,
+            'status': 'ACTIVE',
+            'frequency': frequency,
+            'zones': zones,
+            'abc_classification': abc_classification,
+            'start_date': start_date,
+            'next_count_date': next_count_date,
+            'created_by': user_context.get('user_id', 'UNKNOWN'),
+            'created_at': get_current_timestamp(),
+            'updated_at': get_current_timestamp()
+        }
+
+        # Save to S3
+        save_plan(org_id, plan)
+
+        # Update index
+        update_plan_index(org_id, plan_id)
+
+        # Store idempotency record
+        store_idempotency(org_id, idempotency_key, plan_id)
+
+        print(f"[SUCCESS] Cycle count plan created: {plan_id}")
+
+        # Return response
+        return success_response({
+            'plan_id': plan_id,
+            'plan_name': plan_name,
+            'status': 'ACTIVE',
+            'next_count_date': next_count_date,
+            'created_at': plan['created_at']
+        }, 201)
+
+    except ValidationError as e:
+        print(f"[ERROR] Validation error: {str(e)}")
+        return error_response('ValidationError', str(e), 400)
+    except Exception as e:
+        print(f"[ERROR] Unexpected error: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error_response('InternalError', 'An unexpected error occurred', 500)
+
+
+# Validation functions
+class ValidationError(Exception):
+    """Custom validation error"""
+    pass
+
+
+def validate_organization_id(org_id):
+    """Validate organization ID format"""
+    if not org_id or not isinstance(org_id, str):
+        raise ValidationError("organization_id is required")
+    if not org_id.startswith('org-'):
+        raise ValidationError("organization_id must start with 'org-'")
+    return org_id
+
+
+def validate_plan_name(plan_name):
+    """Validate plan name"""
+    if not plan_name or not isinstance(plan_name, str):
+        raise ValidationError("plan_name is required")
+    if len(plan_name) < 3 or len(plan_name) > 100:
+        raise ValidationError("plan_name must be 3-100 characters")
+    return plan_name
+
+
+def validate_plan_type(plan_type):
+    """Validate plan type"""
+    valid_types = ['CONTINUOUS', 'ONE_TIME']
+    if plan_type not in valid_types:
+        raise ValidationError(f"plan_type must be one of: {', '.join(valid_types)}")
+    return plan_type
+
+
+def validate_frequency(frequency):
+    """Validate frequency"""
+    valid_frequencies = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY']
+    if frequency not in valid_frequencies:
+        raise ValidationError(f"frequency must be one of: {', '.join(valid_frequencies)}")
+    return frequency
+
+
+def validate_zones(zones):
+    """Validate zones array"""
+    if not zones or not isinstance(zones, list):
+        raise ValidationError("zones is required and must be an array")
+    if len(zones) == 0:
+        raise ValidationError("At least one zone is required")
+    for zone in zones:
+        if not zone.startswith('zone-'):
+            raise ValidationError(f"Invalid zone ID format: {zone}")
+    return zones
+
+
+def validate_abc_classification(abc_classification):
+    """Validate ABC classification rules"""
+    if not abc_classification or not isinstance(abc_classification, dict):
+        raise ValidationError("abc_classification is required")
+
+    required_classes = ['A_items', 'B_items', 'C_items']
+    for class_name in required_classes:
+        if class_name not in abc_classification:
+            raise ValidationError(f"abc_classification must include {class_name}")
+
+        class_rules = abc_classification[class_name]
+        if 'frequency' not in class_rules:
+            raise ValidationError(f"{class_name} must have frequency")
+
+        validate_frequency(class_rules['frequency'])
+
+    return abc_classification
+
+
+# Idempotency functions
+def generate_idempotency_key(org_id, plan_name, start_date):
+    """Generate idempotency key"""
+    data = f"{org_id}:{plan_name}:{start_date}"
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def check_idempotency(org_id, idempotency_key):
+    """Check if request is duplicate"""
+    idempotency_path = get_idempotency_path('cycle_count_plan_create', idempotency_key)
+
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=idempotency_path)
+        existing = json.loads(response['Body'].read())
+
+        # Read the full plan
+        plan_path = get_cycle_count_plan_path(existing['plan_id'])
+        plan_response = s3.get_object(Bucket=BUCKET_NAME, Key=plan_path)
+        plan = json.loads(plan_response['Body'].read())
+
+        return plan
+    except s3.exceptions.NoSuchKey:
+        return None
+    except Exception as e:
+        print(f"[WARN] Error checking idempotency: {str(e)}")
+        return None
+
+
+def store_idempotency(org_id, idempotency_key, plan_id):
+    """Store idempotency record"""
+    idempotency_path = get_idempotency_path('cycle_count_plan_create', idempotency_key)
+
+    idempotency_record = {
+        'plan_id': plan_id,
+        'created_at': get_current_timestamp()
+    }
+
+    s3.put_object(
+        Bucket=BUCKET_NAME,
+        Key=idempotency_path,
+        Body=json.dumps(idempotency_record),
+        ContentType='application/json'
+    )
+
+
+# Business logic functions
+def generate_plan_id():
+    """Generate unique plan ID"""
+    import secrets
+    return f"ccp-{secrets.token_hex(6)}"
+
+
+def calculate_next_count_date(start_date, frequency):
+    """Calculate next count date based on frequency"""
+    start = datetime.fromisoformat(start_date)
+
+    if frequency == 'DAILY':
+        next_date = start + timedelta(days=1)
+    elif frequency == 'WEEKLY':
+        next_date = start + timedelta(days=7)
+    elif frequency == 'MONTHLY':
+        # Add approximately 30 days
+        next_date = start + timedelta(days=30)
+    elif frequency == 'QUARTERLY':
+        # Add approximately 90 days
+        next_date = start + timedelta(days=90)
+    else:
+        next_date = start
+
+    return next_date.strftime('%Y-%m-%d')
+
+
+def save_plan(org_id, plan):
+    """Save plan to S3 using enterprise structure"""
+    plan_id = plan['plan_id']
+    plan_path = get_cycle_count_plan_path(plan_id)
+
+    # Validate path structure
+    validate_path_structure(plan_path)
+
+    s3.put_object(
+        Bucket=BUCKET_NAME,
+        Key=plan_path,
+        Body=json.dumps(plan, default=str),
+        ContentType='application/json'
+    )
+
+    print(f"[DEBUG] Saved plan to: {plan_path}")
+
+
+def update_plan_index(org_id, plan_id):
+    """Update plan index for fast listing using enterprise structure"""
+    index_path = "warehouse/cycle-counting/plans/index.json"
+
+    # Read existing index
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=index_path)
+        index = json.loads(response['Body'].read())
+    except s3.exceptions.NoSuchKey:
+        index = {'plans': []}
+
+    # Add new plan
+    if plan_id not in index['plans']:
+        index['plans'].append(plan_id)
+        index['updated_at'] = get_current_timestamp()
+
+        # Save index
+        s3.put_object(
+            Bucket=BUCKET_NAME,
+            Key=index_path,
+            Body=json.dumps(index),
+            ContentType='application/json'
+        )
+
+
+# Helper functions
+def get_current_timestamp():
+    """Get current UTC timestamp in ISO format"""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def get_current_date():
+    """Get current date in YYYY-MM-DD format"""
+    return datetime.now(timezone.utc).strftime('%Y-%m-%d')
+
+
+def success_response(data, status_code=200):
+    """Return success response"""
+    return {
+        'statusCode': status_code,
+        'headers': {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*'
+        },
+        'body': json.dumps({
+            'status': 'success',
+            'data': data
+        }, default=str)
+    }
+
+
+def error_response(error_type, message, status_code=400):
+    """Return error response"""
+    return {
+        'statusCode': status_code,
+        'headers': {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*'
+        },
+        'body': json.dumps({
+            'status': 'error',
+            'error': {
+                'type': error_type,
+                'message': message
+            }
+        })
+    }

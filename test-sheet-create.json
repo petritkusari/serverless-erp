@@ -1,0 +1,14 @@
+{
+  "organization_id": "org-c3ba6548",
+  "plan_id": "ccp-4f7ec900d743",
+  "warehouse_id": "loc-warehouse01",
+  "zone_id": "zone-picking-a",
+  "count_date": "2026-01-15",
+  "assigned_to": "user-counter01",
+  "blind_count": true,
+  "abc_filter": "A",
+  "max_items": 50,
+  "user_context": {
+    "user_id": "user-supervisor01"
+  }
+}

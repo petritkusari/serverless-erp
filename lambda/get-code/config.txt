@@ -1,0 +1,38 @@
+{
+    "FunctionName": "get-code",
+    "FunctionArn": "arn:aws:lambda:eu-central-1:838559287915:function:get-code",
+    "Runtime": "python3.12",
+    "Role": "arn:aws:iam::838559287915:role/ERP-Lambda-Execution-Role",
+    "Handler": "lambda_function.lambda_handler",
+    "CodeSize": 3940,
+    "Description": "",
+    "Timeout": 3,
+    "MemorySize": 128,
+    "LastModified": "2025-10-17T14:19:12.000+0000",
+    "CodeSha256": "7hUczVjP4T+vvIUiX3eQGcVYvBLsy7SCy8a/SLzpeuQ=",
+    "Version": "$LATEST",
+    "TracingConfig": {
+        "Mode": "PassThrough"
+    },
+    "RevisionId": "f6ab2325-9c27-45cf-8ecc-80edcd255698",
+    "State": "Active",
+    "LastUpdateStatus": "Successful",
+    "PackageType": "Zip",
+    "Architectures": [
+        "arm64"
+    ],
+    "EphemeralStorage": {
+        "Size": 512
+    },
+    "SnapStart": {
+        "ApplyOn": "None",
+        "OptimizationStatus": "Off"
+    },
+    "RuntimeVersionConfig": {
+        "RuntimeVersionArn": "arn:aws:lambda:eu-central-1::runtime:85f07db29b3228c92f001389ba238212aa5a16fd2819072dbd757b04a8ac4a06"
+    },
+    "LoggingConfig": {
+        "LogFormat": "Text",
+        "LogGroup": "/aws/lambda/get-code"
+    }
+}

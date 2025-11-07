@@ -1,0 +1,1 @@
+{"statusCode": 200, "body": "{\"total_locations\": 9, \"active_locations\": 9, \"inactive_locations\": 0, \"by_type\": {\"Quarantine\": 1, \"Warehouse\": 7, \"Distribution Center\": 1}, \"generated_at\": \"2025-11-03T14:19:31.004379+00:00\"}", "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}}

@@ -1,0 +1,11 @@
+{
+  "operation": "IMPORT_CSV",
+  "organization_id": "org-c3ba6548",
+  "bank_account_id": "bank-001",
+  "statement_date": "2025-11-03",
+  "file_content_base64": "RGF0ZSxEZXNjcmlwdGlvbixEZWJpdCxDcmVkaXQsQmFsYW5jZQoyMDI1LTExLTAxLE9wZW5pbmcgQmFsYW5jZSwwLjAwLDAuMDAsMTAwMDAuMDAKMjAyNS0xMS0wMSxDdXN0b21lciBQYXltZW50IC0gQ0hLLTEyMzQ1Niw1MDAuMDAsMC4wMCwxMDUwMC4wMAoyMDI1LTExLTAyLFdpcmUgVHJhbnNmZXIgSW4sMTAwMC4wMCwwLjAwLDExNTAwLjAwCjIwMjUtMTEtMDIsU2VydmljZSBGZWUsMC4wMCwxNS4wMCwxMTQ4NS4wMAoyMDI1LTExLTAzLENoZWNrICMxMjM0IC0gVmVuZG9yIFBheW1lbnQsMC4wMCwyNTAuMDAsMTEyMzUuMDAK",
+  "user_context": {
+    "user_id": "test-user-001",
+    "username": "test@example.com"
+  }
+}

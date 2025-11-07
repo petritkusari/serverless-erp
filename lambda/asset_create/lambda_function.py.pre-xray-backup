@@ -1,0 +1,587 @@
+"""
+Asset Create Lambda Function
+Creates fixed assets with full multi-currency support and depreciation setup
+"""
+
+import json
+import boto3
+import os
+import uuid
+from datetime import datetime, date
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+BASE_CURRENCY = os.environ.get('BASE_CURRENCY', 'EUR')
+
+# ---------- CLIENTS ----------
+s3 = boto3.client('s3', region_name=REGION)
+lambda_client = boto3.client('lambda', region_name=REGION)
+
+# ---------- CONSTANTS ----------
+ASSET_STATUS_IN_SERVICE = 'IN_SERVICE'
+ASSET_STATUS_UNDER_CONSTRUCTION = 'UNDER_CONSTRUCTION'
+ASSET_STATUS_NOT_IN_SERVICE = 'NOT_IN_SERVICE'
+
+ASSET_TYPES = {'TANGIBLE', 'INTANGIBLE', 'LEASE_ROU'}
+ACQUISITION_METHODS = {'PURCHASE', 'DONATION', 'CONSTRUCTION', 'LEASE', 'EXCHANGE', 'INTERNAL_TRANSFER'}
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+    return resp.get('ETag', '').strip('"')
+
+def get_exchange_rate(from_currency, to_currency, rate_date):
+    """Get exchange rate by calling exchange_rate_manage Lambda"""
+    if from_currency == to_currency:
+        return 1.0, 1.0, rate_date, 'SAME_CURRENCY'
+
+    try:
+        payload = {
+            'operation': 'GET_RATE',
+            'from_currency': from_currency,
+            'to_currency': to_currency,
+            'rate_date': rate_date
+        }
+
+        response = lambda_client.invoke(
+            FunctionName='exchange_rate_manage',
+            InvocationType='RequestResponse',
+            Payload=json.dumps(payload)
+        )
+
+        result = json.loads(response['Payload'].read().decode('utf-8'))
+
+        if result.get('statusCode') != 200:
+            error_body = json.loads(result.get('body', '{}'))
+            raise Exception(f"Exchange rate fetch failed: {error_body}")
+
+        body = json.loads(result['body'])
+        return (
+            body['exchange_rate'],
+            body.get('inverse_rate', 1.0 / body['exchange_rate']),
+            body['rate_date'],
+            body.get('rate_source', 'UNKNOWN')
+        )
+
+    except Exception as e:
+        raise Exception(f"Failed to get exchange rate {from_currency}/{to_currency}: {str(e)}")
+
+def get_category(org_id, category_code):
+    """Get asset category"""
+    key = f"master-data/asset-categories/{org_id}/{category_code}.json"
+    category = _get_json(key)
+
+    if not category:
+        raise ValueError(f"Asset category '{category_code}' not found")
+
+    if not category.get('is_active', True):
+        raise ValueError(f"Asset category '{category_code}' is not active")
+
+    return category
+
+def get_location(org_id, location_code):
+    """Get asset location"""
+    key = f"master-data/asset-locations/{org_id}/{location_code}.json"
+    location = _get_json(key)
+
+    if not location:
+        raise ValueError(f"Asset location '{location_code}' not found")
+
+    if not location.get('is_active', True):
+        raise ValueError(f"Asset location '{location_code}' is not active")
+
+    return location
+
+def generate_asset_number(org_id):
+    """Generate unique asset number"""
+    year = datetime.now().year
+    asset_id_short = str(uuid.uuid4())[:6].upper()
+    return f"FA-{year}-{asset_id_short}"
+
+def validate_required_fields(payload):
+    """Validate required fields"""
+    required = [
+        'organization_id',
+        'asset_name',
+        'category_code',
+        'acquisition_date',
+        'original_cost'
+    ]
+
+    missing = [f for f in required if f not in payload or payload[f] is None]
+
+    if missing:
+        return False, f"Missing required fields: {', '.join(missing)}"
+
+    return True, None
+
+def create_depreciation_books(payload, category, cost_base, salvage_value_base, in_service_date):
+    """
+    Create depreciation book configurations
+    Supports BOOK, TAX, MANAGEMENT, STATUTORY
+    """
+
+    books = {}
+
+    # Get depreciation settings from category defaults
+    defaults = category.get('depreciation_defaults', {})
+    default_method = defaults.get('depreciation_method', 'STRAIGHT_LINE')
+    default_life_years = defaults.get('useful_life_years', 5)
+    default_convention = defaults.get('convention', 'HALF_MONTH')
+
+    # Override with payload if provided
+    useful_life_years = payload.get('useful_life_years', default_life_years)
+    useful_life_months = useful_life_years * 12
+
+    # BOOK (GAAP/IFRS)
+    if payload.get('book_depreciation_enabled', True):
+        books['BOOK'] = {
+            'method': payload.get('book_method', default_method),
+            'useful_life_months': useful_life_months,
+            'useful_life_years': useful_life_years,
+            'salvage_value': salvage_value_base,
+            'convention': payload.get('book_convention', default_convention),
+            'is_active': True,
+            'switch_to_straight_line': payload.get('book_switch_to_sl', True)
+        }
+
+    # TAX
+    if payload.get('tax_depreciation_enabled', False):
+        books['TAX'] = {
+            'method': payload.get('tax_method', 'MACRS_5_YEAR'),
+            'useful_life_months': payload.get('tax_life_months', useful_life_months),
+            'useful_life_years': payload.get('tax_life_years', useful_life_years),
+            'salvage_value': 0.0,  # Tax usually no salvage
+            'convention': payload.get('tax_convention', 'HALF_YEAR'),
+            'is_active': True,
+            'bonus_depreciation_percent': payload.get('bonus_depreciation', 0.0),
+            'section_179_amount': payload.get('section_179_amount', 0.0),
+            'macrs_class': payload.get('macrs_class', '5_YEAR')
+        }
+
+    # MANAGEMENT
+    if payload.get('management_depreciation_enabled', False):
+        books['MANAGEMENT'] = {
+            'method': payload.get('mgmt_method', 'DECLINING_BALANCE_200'),
+            'useful_life_months': payload.get('mgmt_life_months', int(useful_life_months * 0.8)),
+            'useful_life_years': payload.get('mgmt_life_years', int(useful_life_years * 0.8)),
+            'salvage_value': salvage_value_base,
+            'convention': payload.get('mgmt_convention', 'FULL_MONTH'),
+            'is_active': True,
+            'switch_to_straight_line': True
+        }
+
+    # Calculate depreciable base for each book
+    for book_name, book_config in books.items():
+        depreciable_base = cost_base - book_config['salvage_value']
+        book_config['depreciable_base'] = depreciable_base
+
+    return books
+
+def create_asset_record(payload, org_id, category, location):
+    """Create comprehensive asset record"""
+
+    # Generate IDs
+    asset_id = f"fa-{str(uuid.uuid4())[:12]}"
+    asset_number = payload.get('asset_number') or generate_asset_number(org_id)
+
+    # Dates
+    acquisition_date = payload['acquisition_date']
+    in_service_date = payload.get('in_service_date', acquisition_date)
+
+    # Currency handling
+    transaction_currency = payload.get('transaction_currency', BASE_CURRENCY)
+    original_cost_transaction = float(payload['original_cost'])
+
+    # Get exchange rate if needed
+    if transaction_currency != BASE_CURRENCY:
+        exchange_rate, inverse_rate, rate_date, rate_source = get_exchange_rate(
+            transaction_currency, BASE_CURRENCY, acquisition_date
+        )
+        original_cost_base = round(original_cost_transaction * exchange_rate, 2)
+    else:
+        exchange_rate = 1.0
+        inverse_rate = 1.0
+        rate_date = acquisition_date
+        rate_source = 'SAME_CURRENCY'
+        original_cost_base = original_cost_transaction
+
+    # Additional costs
+    additional_costs = payload.get('additional_costs', [])
+    total_additional_cost_base = 0.0
+
+    for cost in additional_costs:
+        cost_amount = float(cost.get('amount', 0))
+        cost_currency = cost.get('currency', BASE_CURRENCY)
+
+        if cost_currency != BASE_CURRENCY:
+            cost_rate, _, _, _ = get_exchange_rate(
+                cost_currency, BASE_CURRENCY, cost.get('date', acquisition_date)
+            )
+            cost_amount_base = cost_amount * cost_rate
+        else:
+            cost_amount_base = cost_amount
+
+        cost['amount_base'] = round(cost_amount_base, 2)
+        total_additional_cost_base += cost_amount_base
+
+    # Total cost
+    total_cost_base = round(original_cost_base + total_additional_cost_base, 2)
+
+    # Salvage value
+    salvage_value_percent = payload.get('salvage_value_percent', category['depreciation_defaults'].get('salvage_value_percent', 0.0))
+    salvage_value_base = round(total_cost_base * (salvage_value_percent / 100.0), 2)
+
+    if 'salvage_value_amount' in payload:
+        salvage_value_base = float(payload['salvage_value_amount'])
+
+    depreciable_base = total_cost_base - salvage_value_base
+
+    # Create depreciation books
+    depreciation_books = create_depreciation_books(
+        payload, category, total_cost_base, salvage_value_base, in_service_date
+    )
+
+    # Build complete asset record
+    asset = {
+        'asset_id': asset_id,
+        'organization_id': org_id,
+        'asset_number': asset_number,
+        'asset_name': payload['asset_name'],
+        'description': payload.get('description', ''),
+
+        'asset_category': {
+            'category_code': category['category_code'],
+            'category_name': category['category_name'],
+            'subcategory': payload.get('subcategory', '')
+        },
+
+        'asset_type': category.get('asset_type', 'TANGIBLE'),
+        'asset_class': payload.get('asset_class', 'EQUIPMENT'),
+
+        'status': payload.get('status', ASSET_STATUS_IN_SERVICE),
+
+        'acquisition_info': {
+            'acquisition_date': acquisition_date,
+            'acquisition_method': payload.get('acquisition_method', 'PURCHASE'),
+            'vendor_id': payload.get('vendor_id'),
+            'vendor_code': payload.get('vendor_code'),
+            'vendor_name': payload.get('vendor_name'),
+            'purchase_order_id': payload.get('purchase_order_id'),
+            'invoice_id': payload.get('invoice_id'),
+            'bill_id': payload.get('bill_id')
+        },
+
+        'cost_info': {
+            'transaction_currency': transaction_currency,
+            'base_currency': BASE_CURRENCY,
+            'original_cost_transaction': original_cost_transaction,
+            'original_cost_base': original_cost_base,
+            'exchange_rate': exchange_rate,
+            'exchange_rate_date': rate_date,
+            'exchange_rate_source': rate_source,
+            'inverse_rate': inverse_rate,
+
+            'additional_costs': additional_costs,
+            'total_additional_cost_base': round(total_additional_cost_base, 2),
+
+            'total_cost_base': total_cost_base,
+            'salvage_value_base': salvage_value_base,
+            'salvage_value_percent': salvage_value_percent,
+            'depreciable_base': depreciable_base
+        },
+
+        'depreciation_setup': {
+            'start_date': in_service_date,
+            'in_service_date': in_service_date,
+            'useful_life_years': payload.get('useful_life_years', category['depreciation_defaults']['useful_life_years']),
+            'useful_life_months': payload.get('useful_life_years', category['depreciation_defaults']['useful_life_years']) * 12,
+            'books': depreciation_books
+        },
+
+        'current_values': {},
+
+        'location_info': {
+            'location_code': location['location_code'],
+            'location_name': location['location_name'],
+            'building': location.get('physical_details', {}).get('building', ''),
+            'floor': location.get('physical_details', {}).get('floor', ''),
+            'room': location.get('physical_details', {}).get('room', ''),
+            'responsible_party': location.get('contact_info', {}).get('responsible_person', '')
+        },
+
+        'assignment_info': {
+            'department_code': payload.get('department_code'),
+            'cost_center_code': payload.get('cost_center_code'),
+            'employee_id': payload.get('employee_id'),
+            'project_code': payload.get('project_code')
+        },
+
+        'physical_info': {
+            'serial_number': payload.get('serial_number', ''),
+            'model_number': payload.get('model_number', ''),
+            'manufacturer': payload.get('manufacturer', ''),
+            'tag_number': payload.get('tag_number', ''),
+            'barcode': payload.get('barcode', ''),
+            'rfid_tag': payload.get('rfid_tag', ''),
+            'condition': payload.get('condition', 'GOOD'),
+            'warranty_expiration': payload.get('warranty_expiration')
+        },
+
+        'parent_asset': {
+            'parent_id': payload.get('parent_asset_id'),
+            'is_component': payload.get('is_component', False)
+        },
+
+        'insurance_info': {
+            'is_insured': payload.get('is_insured', False),
+            'policy_number': payload.get('policy_number'),
+            'coverage_amount': payload.get('coverage_amount', 0.0),
+            'insurer': payload.get('insurer'),
+            'expiration_date': payload.get('insurance_expiration')
+        },
+
+        'maintenance_info': {
+            'last_maintenance_date': payload.get('last_maintenance_date'),
+            'next_maintenance_date': payload.get('next_maintenance_date'),
+            'maintenance_schedule': payload.get('maintenance_schedule'),
+            'total_maintenance_cost': 0.0
+        },
+
+        'disposal_info': {
+            'disposal_date': None,
+            'disposal_method': None,
+            'disposal_amount': None,
+            'gain_loss': None,
+            'disposed_by': None
+        },
+
+        'lease_info': {
+            'is_leased': payload.get('is_leased', False),
+            'lease_id': payload.get('lease_id')
+        },
+
+        'gl_accounts': category.get('gl_accounts', {}),
+
+        'custom_fields': payload.get('custom_fields', {}),
+
+        'attachments': payload.get('attachments', []),
+
+        'audit_trail': [
+            {
+                'action': 'CREATED',
+                'date': _iso(),
+                'user_id': payload.get('user_id', 'system'),
+                'details': f"Asset created - {payload['asset_name']}"
+            }
+        ],
+
+        'metadata': {
+            'created_by': payload.get('user_id', 'system'),
+            'created_at': _iso(),
+            'updated_by': payload.get('user_id', 'system'),
+            'updated_at': _iso(),
+            'version': 1
+        }
+    }
+
+    # Initialize current values for each book
+    for book_name in depreciation_books.keys():
+        asset['current_values'][book_name] = {
+            'total_cost': total_cost_base,
+            'accumulated_depreciation': 0.0,
+            'net_book_value': total_cost_base,
+            'ytd_depreciation': 0.0,
+            'last_depreciation_date': None,
+            'last_depreciation_amount': 0.0,
+            'remaining_life_months': depreciation_books[book_name]['useful_life_months']
+        }
+
+    return asset
+
+def create_indexes(org_id, asset_id, asset_number, category_code, location_code, status, acquisition_date):
+    """Create index files for fast lookups"""
+
+    yyyy, mm, dd = acquisition_date.split('-')
+
+    # Index by category
+    category_index_key = f"indexes/assets-by-category/{org_id}/{category_code}/{asset_id}.json"
+    _put_json(category_index_key, {
+        'asset_id': asset_id,
+        'asset_number': asset_number,
+        'acquisition_date': acquisition_date
+    })
+
+    # Index by location
+    location_index_key = f"indexes/assets-by-location/{org_id}/{location_code}/{asset_id}.json"
+    _put_json(location_index_key, {
+        'asset_id': asset_id,
+        'asset_number': asset_number,
+        'acquisition_date': acquisition_date
+    })
+
+    # Index by status
+    status_index_key = f"indexes/assets-by-status/{org_id}/{status}/{asset_id}.json"
+    _put_json(status_index_key, {
+        'asset_id': asset_id,
+        'asset_number': asset_number,
+        'acquisition_date': acquisition_date
+    })
+
+    # Index by acquisition date
+    date_index_key = f"indexes/assets-by-date-acquired/{org_id}/{yyyy}/{mm}/{asset_id}.json"
+    _put_json(date_index_key, {
+        'asset_id': asset_id,
+        'asset_number': asset_number,
+        'acquisition_date': acquisition_date
+    })
+
+def lambda_handler(event, context):
+    """
+    Create Fixed Asset Lambda Handler
+
+    Expected input:
+    {
+        "organization_id": "ORG001",
+        "asset_name": "Dell Server R750",
+        "description": "High-performance database server",
+        "category_code": "COMPUTER_EQUIP",
+        "location_code": "DC01",
+        "acquisition_date": "2025-01-15",
+        "original_cost": 10000.00,
+        "transaction_currency": "USD",
+        "useful_life_years": 5,
+        "salvage_value_percent": 5.0,
+        "in_service_date": "2025-02-01",
+        "serial_number": "SN123456",
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if 'body' in event:
+                payload = json.loads(event['body'])
+            else:
+                payload = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid input format'})
+            }
+
+        # Validate required fields
+        valid, error = validate_required_fields(payload)
+        if not valid:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': error})
+            }
+
+        org_id = payload['organization_id']
+        category_code = payload['category_code'].upper()
+        location_code = payload['location_code'].upper()
+
+        # Get and validate category
+        try:
+            category = get_category(org_id, category_code)
+        except ValueError as e:
+            return {
+                'statusCode': 404,
+                'body': json.dumps({'error': str(e)})
+            }
+
+        # Get and validate location
+        try:
+            location = get_location(org_id, location_code)
+        except ValueError as e:
+            return {
+                'statusCode': 404,
+                'body': json.dumps({'error': str(e)})
+            }
+
+        # Create asset record
+        asset = create_asset_record(payload, org_id, category, location)
+
+        # Write asset to S3
+        yyyy, mm, dd = asset['acquisition_info']['acquisition_date'].split('-')
+        asset_key = f"master-data/fixed-assets/{org_id}/{asset['asset_id']}.json"
+        _put_json(asset_key, asset)
+
+        # Create indexes
+        create_indexes(
+            org_id,
+            asset['asset_id'],
+            asset['asset_number'],
+            category_code,
+            location_code,
+            asset['status'],
+            asset['acquisition_info']['acquisition_date']
+        )
+
+        # Success response
+        return {
+            'statusCode': 201,
+            'body': json.dumps({
+                'message': 'Fixed asset created successfully',
+                'asset_id': asset['asset_id'],
+                'asset_number': asset['asset_number'],
+                'asset_name': asset['asset_name'],
+                'status': asset['status'],
+                'acquisition_date': asset['acquisition_info']['acquisition_date'],
+                'in_service_date': asset['depreciation_setup']['in_service_date'],
+                'original_cost_base': asset['cost_info']['original_cost_base'],
+                'total_cost_base': asset['cost_info']['total_cost_base'],
+                'depreciable_base': asset['cost_info']['depreciable_base'],
+                'depreciation_books': list(asset['depreciation_setup']['books'].keys()),
+                's3_key': asset_key
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response['Error']['Code']
+        error_msg = e.response['Error']['Message']
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': f'AWS Error: {error_code}',
+                'message': error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }

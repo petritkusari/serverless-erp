@@ -1,0 +1,17 @@
+{
+  "organization_id": "org-c3ba6548",
+  "issue_type": "SALES",
+  "issue_date": "2025-10-28",
+  "sales_order_id": "so-4070babfe9c5",
+  "picking_strategy": "WEIGHTED_AVERAGE",
+  "lines": [{
+    "line_number": 1,
+    "location_id": "loc-7cef5bb3-91b",
+    "product_id": "prd-f345bab34ba4",
+    "quantity_issued": 30
+  }],
+  "user_context": {
+    "user_id": "testuser",
+    "username": "testuser@example.com"
+  }
+}

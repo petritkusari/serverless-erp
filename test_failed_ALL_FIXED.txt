@@ -1,0 +1,51 @@
+================================================================================
+TESTING 6 PREVIOUSLY FAILING FUNCTIONS - FIXED VERSION
+================================================================================
+
+[09:12:33] Found product: prd-03fb06974dda
+
+1. Testing journal_entry_reverse...
+----------------------------------------
+[09:12:33] Found journal entry: je-dd5103b4-851 from 2025-01-15
+[09:12:33] Testing journal_entry_reverse...
+  [FAIL] journal_entry_reverse - {} (716ms)
+
+2. Testing bank_statement_import...
+----------------------------------------
+[09:12:34] Found bank account: bank-001
+[09:12:34] Testing bank_statement_import...
+  [PASS] bank_statement_import (1346ms)
+
+3-6. Testing inventory microservices...
+----------------------------------------
+[09:12:35] Testing warehouse-create...
+  [PASS] warehouse-create (255ms)
+[09:12:35] Created warehouse 1: loc-e6e387182dac
+[09:12:35] Testing warehouse-create...
+  [PASS] warehouse-create (161ms)
+[09:12:36] Created warehouse 2: loc-8623fd55e943
+
+3. Testing inventory-receipt...
+[09:12:36] Testing inventory-receipt...
+  [FAIL] inventory-receipt - ValidationError (994ms)
+
+4. Testing inventory-issue...
+[09:12:37] Testing inventory-issue...
+  [FAIL] inventory-issue - ValidationError (950ms)
+
+5. Testing inventory-adjustment...
+[09:12:38] Testing inventory-adjustment...
+  [FAIL] inventory-adjustment - ValidationError (913ms)
+
+6. Testing inventory-transfer...
+[09:12:39] Testing inventory-transfer...
+  [FAIL] inventory-transfer - ValidationError (900ms)
+
+================================================================================
+TEST SUMMARY
+================================================================================
+Passed: 1
+Failed: 5
+Total: 6
+Pass Rate: 16.7%
+================================================================================

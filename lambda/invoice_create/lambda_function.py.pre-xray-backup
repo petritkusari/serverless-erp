@@ -1,0 +1,488 @@
+import json, os, uuid, datetime, boto3
+from s3_paths import get_account_path, get_invoice_path
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- LAMBDA CLIENT ----------
+lambda_client = boto3.client("lambda", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+STATUS_DRAFT = "draft"
+STATUS_OPEN = "open"
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + "Z"
+
+def _period_from_date(date_str):
+    """Extract period (YYYY-MM) from date (YYYY-MM-DD)"""
+    return date_str[:7]
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def _get_json_with_etag(key):
+    """Read JSON from S3 and return data with ETag"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        data = json.loads(obj["Body"].read().decode("utf-8"))
+        etag = obj.get("ETag", "").strip('"')
+        return data, etag
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None, None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def _put_json_with_etag(key, data, if_match_etag):
+    """Write JSON to S3 with optimistic locking"""
+    try:
+        resp = s3.put_object(
+            Bucket=BUCKET,
+            Key=key,
+            Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+            ContentType="application/json",
+            IfMatch=if_match_etag
+        )
+        return resp.get("ETag", "").strip('"')
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "PreconditionFailed":
+            raise ValueError("Concurrent modification detected. Please retry.")
+        raise
+
+def get_customer(org_id, customer_code):
+    """Get customer record"""
+    customer_key = f"master-data/customers/{org_id}/{customer_code}.json"
+    return _get_json(customer_key)
+
+def validate_customer(customer):
+    """Validate customer exists and is active"""
+    if not customer:
+        return False, "Customer not found"
+
+    if customer.get("status") != "active":
+        return False, f"Customer is not active (status: {customer.get('status')})"
+
+    return True, None
+
+def get_account(org_id, account_code):
+    """Get account record"""
+    account_key = f"master-data/accounts/{org_id}/{account_code}.json"
+    return _get_json(account_key)
+
+def validate_revenue_accounts(org_id, lines):
+    """Validate all revenue accounts exist and are Revenue accounts"""
+    for line in lines:
+        account_code = line.get("revenue_account_code")
+        if not account_code:
+            return False, f"Line {line.get('line_number')}: revenue_account_code is required"
+
+        account = get_account(org_id, account_code)
+        if not account:
+            return False, f"Revenue account {account_code} not found"
+
+        if account.get("account_type") != "Revenue":
+            return False, f"Account {account_code} must be a Revenue account"
+
+        if not account.get("is_active", True):
+            return False, f"Account {account_code} is not active"
+
+        # Enrich line with account details
+        line["revenue_account"] = {
+            "account_code": account_code,
+            "account_id": account["account_id"],
+            "account_name": account["account_name"]
+        }
+
+    return True, None
+
+def calculate_invoice_totals(lines, tax_rate=0.0):
+    """Calculate invoice totals"""
+    subtotal = 0.0
+
+    for line in lines:
+        quantity = float(line.get("quantity", 0))
+        unit_price = float(line.get("unit_price", 0))
+        line_total = quantity * unit_price
+        line["line_total"] = round(line_total, 2)
+        subtotal += line_total
+
+    subtotal = round(subtotal, 2)
+    tax_amount = round(subtotal * tax_rate, 2)
+    total_amount = round(subtotal + tax_amount, 2)
+
+    return {
+        "subtotal": subtotal,
+        "tax_amount": tax_amount,
+        "discount_amount": 0.0,
+        "total_amount": total_amount,
+        "paid_amount": 0.0,
+        "balance_due": total_amount
+    }
+
+def get_next_invoice_number(org_id):
+    """Get next invoice number (simple incrementing)"""
+    # In production, use atomic counter with optimistic locking
+    year = datetime.datetime.now().year
+    return f"INV-{year}-{str(uuid.uuid4())[:6].upper()}"
+
+def calculate_due_date(invoice_date, payment_days):
+    """Calculate due date based on payment terms"""
+    invoice_dt = datetime.datetime.strptime(invoice_date, "%Y-%m-%d")
+    due_dt = invoice_dt + datetime.timedelta(days=payment_days)
+    return due_dt.strftime("%Y-%m-%d")
+
+def create_invoice_record(org_id, customer, invoice_data, user_id):
+    """Create invoice record"""
+    invoice_id = f"inv-{str(uuid.uuid4())[:12]}"
+    invoice_number = get_next_invoice_number(org_id)
+    invoice_date = invoice_data.get("invoice_date", datetime.date.today().isoformat())
+    payment_days = customer.get("payment_terms", {}).get("days", 30)
+    due_date = calculate_due_date(invoice_date, payment_days)
+
+    # Calculate totals
+    tax_rate = invoice_data.get("tax_rate", 0.0)
+    totals = calculate_invoice_totals(invoice_data["lines"], tax_rate)
+
+    # Add currency code
+    currency_code = customer.get("currency_code", "USD")
+    totals["currency_code"] = currency_code
+
+    invoice_record = {
+        "invoice_id": invoice_id,
+        "invoice_type": "sales",
+        "organization_id": org_id,
+
+        "invoice_number": invoice_number,
+        "invoice_date": invoice_date,
+        "due_date": due_date,
+        "period": _period_from_date(invoice_date),
+
+        "customer": {
+            "customer_id": customer["customer_id"],
+            "customer_code": customer["customer_code"],
+            "customer_name": customer["customer_name"]
+        },
+
+        "billing_address": customer.get("addresses", {}).get("billing", {}),
+        "shipping_address": invoice_data.get("shipping_address", customer.get("addresses", {}).get("shipping", {})),
+
+        "lines": invoice_data["lines"],
+        "totals": totals,
+
+        "payment_info": {
+            "payment_terms": customer.get("payment_terms", {}).get("term_type", "Net30"),
+            "due_days": payment_days
+        },
+
+        "status": invoice_data.get("status", STATUS_OPEN),
+
+        "journal_entry": {
+            "journal_entry_id": None,
+            "posted": False,
+            "posted_at": None
+        },
+
+        "payments": [],
+
+        "metadata": {
+            "created_by": user_id,
+            "created_at": _iso(),
+            "updated_at": _iso(),
+            "version": 1
+        },
+
+        "attachments": invoice_data.get("attachments", []),
+        "notes": invoice_data.get("notes", ""),
+        "custom_fields": invoice_data.get("custom_fields", {})
+    }
+
+    return invoice_record
+
+def create_journal_entry(org_id, invoice, customer):
+    """Create journal entry for invoice (Debit AR, Credit Revenue)"""
+
+    # Build journal entry lines
+    je_lines = []
+    line_num = 1
+
+    # Line 1: Debit Accounts Receivable
+    ar_account = customer.get("ar_account", {})
+    je_lines.append({
+        "line_number": line_num,
+        "account_code": ar_account.get("account_code", "1200"),
+        "debit": invoice["totals"]["total_amount"],
+        "credit": 0.0,
+        "description": f"Invoice {invoice['invoice_number']} - {customer['customer_name']}"
+    })
+    line_num += 1
+
+    # Lines 2+: Credit Revenue accounts
+    for inv_line in invoice["lines"]:
+        revenue_account = inv_line.get("revenue_account", {})
+        je_lines.append({
+            "line_number": line_num,
+            "account_code": revenue_account["account_code"],
+            "debit": 0.0,
+            "credit": inv_line["line_total"],
+            "description": inv_line.get("description", "Revenue")
+        })
+        line_num += 1
+
+    # Line N: Credit Sales Tax Payable (if tax amount > 0)
+    if invoice["totals"]["tax_amount"] > 0:
+        je_lines.append({
+            "line_number": line_num,
+            "account_code": "2300",  # Sales Tax Payable (should be configurable)
+            "debit": 0.0,
+            "credit": invoice["totals"]["tax_amount"],
+            "description": "Sales tax"
+        })
+
+    # Invoke journal_entry_create Lambda
+    je_payload = {
+        "organization_id": org_id,
+        "entry_date": invoice["invoice_date"],
+        "description": f"Sales Invoice {invoice['invoice_number']} - {customer['customer_name']}",
+        "reference_number": invoice["invoice_number"],
+        "source_type": "SALES_INVOICE",
+        "source_id": invoice["invoice_id"],
+        "lines": je_lines,
+        "user_id": invoice["metadata"]["created_by"]
+    }
+
+    try:
+        response = lambda_client.invoke(
+            FunctionName="journal_entry_create",
+            InvocationType="RequestResponse",
+            Payload=json.dumps(je_payload)
+        )
+
+        result = json.loads(response["Payload"].read().decode("utf-8"))
+
+        if result.get("statusCode") != 201:
+            raise Exception(f"Journal entry creation failed: {result.get('body')}")
+
+        body = json.loads(result["body"])
+        return body["journal_entry_id"]
+
+    except Exception as e:
+        raise Exception(f"Failed to create journal entry: {str(e)}")
+
+def update_customer_balance(org_id, customer_code, invoice_amount):
+    """Update customer balance"""
+    customer_key = f"master-data/customers/{org_id}/{customer_code}.json"
+    customer_data, etag = _get_json_with_etag(customer_key)
+
+    if not customer_data:
+        raise ValueError(f"Customer {customer_code} not found")
+
+    # Update balance
+    customer_data["balance"]["total_outstanding"] += invoice_amount
+    customer_data["balance"]["current"] += invoice_amount  # New invoice goes to "current" bucket
+    customer_data["balance"]["last_updated"] = _iso()
+
+    # Update metadata
+    customer_data["metadata"]["updated_at"] = _iso()
+    customer_data["metadata"]["version"] += 1
+
+    # Write back with optimistic locking
+    if etag:
+        try:
+            _put_json_with_etag(customer_key, customer_data, etag)
+        except ValueError:
+            # Retry once
+            return update_customer_balance(org_id, customer_code, invoice_amount)
+    else:
+        _put_json(customer_key, customer_data)
+
+def create_indexes(org_id, invoice_id, invoice_number, customer_code, status, invoice_date):
+    """Create index files"""
+    yyyy, mm, dd = invoice_date.split("-")
+
+    # Index by customer
+    customer_index_key = f"indexes/invoices-by-customer/{org_id}/{customer_code}/{yyyy}/{mm}/{invoice_id}.json"
+    _put_json(customer_index_key, {
+        "invoice_id": invoice_id,
+        "invoice_number": invoice_number,
+        "invoice_date": invoice_date
+    })
+
+    # Index by status
+    status_index_key = f"indexes/invoices-by-status/{org_id}/sales/{status}/{invoice_id}.json"
+    _put_json(status_index_key, {
+        "invoice_id": invoice_id,
+        "invoice_number": invoice_number,
+        "invoice_date": invoice_date
+    })
+
+def lambda_handler(event, context):
+    """
+    Create sales invoice and auto-generate journal entry
+
+    Expected input:
+    {
+        "organization_id": "org-c3ba6548",
+        "customer_code": "CUST-001",
+        "invoice_date": "2025-10-27",
+        "lines": [
+            {
+                "line_number": 1,
+                "item_code": "PROD-001",
+                "description": "Widget Type A",
+                "quantity": 10,
+                "unit_price": 100.00,
+                "revenue_account_code": "4100"
+            }
+        ],
+        "tax_rate": 0.10,
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        required = ["organization_id", "customer_code", "lines"]
+        missing = [f for f in required if f not in payload]
+        if missing:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": f"Missing required fields: {', '.join(missing)}"})
+            }
+
+        org_id = payload["organization_id"]
+        customer_code = payload["customer_code"]
+        user_id = payload.get("user_id", "system")
+
+        # Validate minimum lines
+        if len(payload["lines"]) < 1:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "At least 1 line item is required"})
+            }
+
+        # Get and validate customer
+        customer = get_customer(org_id, customer_code)
+        valid, error = validate_customer(customer)
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Validate revenue accounts
+        valid, error = validate_revenue_accounts(org_id, payload["lines"])
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Create invoice record
+        invoice = create_invoice_record(org_id, customer, payload, user_id)
+
+        # Only create JE if status is "open" (not "draft")
+        if invoice["status"] == STATUS_OPEN:
+            # Create journal entry
+            try:
+                je_id = create_journal_entry(org_id, invoice, customer)
+                invoice["journal_entry"]["journal_entry_id"] = je_id
+                invoice["journal_entry"]["posted"] = True
+                invoice["journal_entry"]["posted_at"] = _iso()
+            except Exception as e:
+                return {
+                    "statusCode": 500,
+                    "body": json.dumps({
+                        "error": "Failed to create journal entry",
+                        "message": str(e)
+                    })
+                }
+
+            # Update customer balance
+            update_customer_balance(org_id, customer_code, invoice["totals"]["total_amount"])
+
+        # Write invoice to S3
+        yyyy, mm, dd = invoice["invoice_date"].split("-")
+        invoice_key = f"transactions/invoices/sales/{org_id}/{yyyy}/{mm}/{invoice['invoice_id']}.json"
+        _put_json(invoice_key, invoice)
+
+        # Create indexes
+        create_indexes(org_id, invoice["invoice_id"], invoice["invoice_number"],
+                      customer_code, invoice["status"], invoice["invoice_date"])
+
+        # Success response
+        return {
+            "statusCode": 201,
+            "body": json.dumps({
+                "message": "Sales invoice created successfully",
+                "invoice_id": invoice["invoice_id"],
+                "invoice_number": invoice["invoice_number"],
+                "invoice_date": invoice["invoice_date"],
+                "due_date": invoice["due_date"],
+                "status": invoice["status"],
+                "total_amount": invoice["totals"]["total_amount"],
+                "journal_entry_id": invoice["journal_entry"]["journal_entry_id"],
+                "journal_entry_posted": invoice["journal_entry"]["posted"],
+                "s3_key": invoice_key
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

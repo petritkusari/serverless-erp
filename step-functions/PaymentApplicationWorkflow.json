@@ -1,0 +1,99 @@
+{
+  "Comment": "Payment Application Workflow - Apply cash receipt payment to invoices",
+  "StartAt": "ValidatePayment",
+  "States": {
+    "ValidatePayment": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:payment_application_validate",
+      "Comment": "Validate payment and invoice data",
+      "ResultPath": "$.validation_result",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "ValidationFailed"
+        }
+      ],
+      "Next": "ApplyPaymentToInvoice"
+    },
+    "ApplyPaymentToInvoice": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:invoice_payment_apply",
+      "Comment": "Update invoice with payment application",
+      "Parameters": {
+        "invoice_id.$": "$.invoice_id",
+        "payment_id.$": "$.payment_id",
+        "payment_amount.$": "$.payment_amount",
+        "payment_date.$": "$.payment_date",
+        "payment_method.$": "$.payment_method",
+        "payment_reference.$": "$.payment_reference",
+        "discount_taken.$": "$.discount_taken",
+        "user_context.$": "$.user_context"
+      },
+      "ResultPath": "$.invoice_update_result",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "ApplicationFailed"
+        }
+      ],
+      "Next": "UpdateCustomerBalance"
+    },
+    "UpdateCustomerBalance": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:customer_balance_update",
+      "Comment": "Update customer AR balance",
+      "ResultPath": "$.customer_update_result",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "Success"
+    },
+    "ValidationFailed": {
+      "Type": "Fail",
+      "Error": "PaymentValidationError",
+      "Cause": "Payment or invoice validation failed"
+    },
+    "ApplicationFailed": {
+      "Type": "Fail",
+      "Error": "PaymentApplicationError",
+      "Cause": "Failed to apply payment to invoice"
+    },
+    "Success": {
+      "Type": "Succeed",
+      "Comment": "Payment successfully applied to invoice"
+    }
+  }
+}

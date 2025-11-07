@@ -1,0 +1,109 @@
+===========================================
+DETAILED BUCKET BREAKDOWN
+===========================================
+Bucket: erp-serv-acc-dev-europe-frankfurt
+Region: eu-central-1
+
+===========================================
+1. AUDIT LOGS
+===========================================
+2025-10-16 15:27:56        909 audit-logs/2025/10/16/OrganizationCreated/org-c3ba6548/53a02bf358bc4a13864a5237969c270e.json
+2025-10-16 20:53:10        778 audit-logs/2025/10/16/PartyCreated/org-c3ba6548/pty-44e7a0511b63/dc9cadb7d3074116b5beb328d7927e47.json
+2025-10-16 21:01:59        881 audit-logs/2025/10/16/PartyCreated/org-c3ba6548/pty-73a177b3fa39/5af40b4a5f2544218f763282b770f35a.json
+2025-10-16 20:54:00        777 audit-logs/2025/10/16/PartyCreated/org-c3ba6548/pty-e2078465e674/8a41e52b6d0d4895b26e378c69787754.json
+2025-10-16 15:08:49        189 audit-logs/2025/10/16/ProductCreated/org-123/1691d373a73a4b658788ff5fb7bfb783.json
+2025-10-16 14:29:16        189 audit-logs/2025/10/16/ProductCreated/org-123/6b17b163fd544e8396d8e0fe1620f489.json
+2025-10-16 14:25:50        187 audit-logs/2025/10/16/ProductCreated/org-123/87e44f6e97c849afb7ca3a523d054e7a.json
+2025-10-16 14:28:26        271 audit-logs/2025/10/16/ProductVariantCreated/org-123/6b6a786268fc4928b54ce5cd5a2b142f.json
+2025-10-16 15:10:02        273 audit-logs/2025/10/16/ProductVariantCreated/org-123/b0a853a8140645f593a08b9f08e0023c.json
+2025-10-17 14:04:33        491 audit-logs/2025/10/17/PartyCreated/org-c3ba6548/pty-8e5cb3ec423e/cd972c1f8d8d489bbe2bcce9174c9564.json
+2025-10-17 14:08:03        616 audit-logs/2025/10/17/PartyCreated/org-c3ba6548/pty-f2ad9650a17f/7349f8f95434463580ea8555477a8c5d.json
+2025-10-17 14:09:38        636 audit-logs/2025/10/17/PartyUpdated/org-c3ba6548/pty-f2ad9650a17f/6f021888af8847b0b8f443d4536a0fa6.json
+2025-10-19 12:59:48        549 audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-19c055c1f68a/4630e508047c4f9bb8e716550d6e0cf4.json
+2025-10-19 13:00:22        505 audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-2dd358a46668/84fc9c31cbf74be391010eef36516074.json
+2025-10-19 13:00:52        567 audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-4ec92ca727df/79a82b012b0c40ff87a92c747ccdcf13.json
+2025-10-19 12:59:08        508 audit-logs/2025/10/19/PartyCreated/org-c3ba6548/pty-db67d6947a2f/2a715a02b98a4d44a51eaf2af0903fa1.json
+2025-10-19 12:51:34        539 audit-logs/2025/10/19/PartyUpdated/org-c3ba6548/pty-73a177b3fa39/59c9ade5c12a4aff8f09e0e4daf53d6a.json
+2025-10-19 13:16:16        533 audit-logs/2025/10/19/PartyUpdated/org-c3ba6548/pty-8e5cb3ec423e/a6764c0e38284b959940b947b8694127.json
+2025-10-19 12:44:37        567 audit-logs/2025/10/19/PartyUpdated/org-c3ba6548/pty-f2ad9650a17f/664471592ea446f891c3d5823ab2c78c.json
+2025-10-19 12:45:31        567 audit-logs/2025/10/19/PartyUpdated/org-c3ba6548/pty-f2ad9650a17f/681a072e46674d42a0b6ebfea32bb99e.json
+
+Total audit log files: 51
+
+===========================================
+2. INDEXES
+===========================================
+2025-10-20 19:55:49        231 indexes/locations-by-code/org-c3ba6548/DC-WEST.json
+2025-10-20 19:54:07        225 indexes/locations-by-code/org-c3ba6548/WH-COLD.json
+2025-10-20 20:02:37        231 indexes/locations-by-code/org-c3ba6548/WH-MAIN-COLD-01.json
+2025-10-20 20:03:11        227 indexes/locations-by-code/org-c3ba6548/WH-MAIN-QUAR.json
+2025-10-20 19:36:48        105 indexes/locations-by-code/org-c3ba6548/WH-MAIN.json
+2025-10-20 19:36:48         63 indexes/locations-by-type/org-c3ba6548/Warehouse/loc-7cef5bb3-91b.json
+2025-10-16 15:27:56        243 indexes/organizations/by-country/DE/org-c3ba6548.json
+2025-10-16 15:27:56        243 indexes/organizations/by-created/2025/10/16/org-c3ba6548.json
+2025-10-16 15:27:56        243 indexes/organizations/by-id/org-c3ba6548.json
+2025-10-16 15:27:56        243 indexes/organizations/by-name/acme-pharma-eu.json
+2025-10-16 20:53:10        243 indexes/parties-by-code/org-c3ba6548/CUST-000001.json
+2025-10-16 21:01:59        275 indexes/parties-by-code/org-c3ba6548/CUST-000002.json
+2025-10-17 14:04:33        242 indexes/parties-by-code/org-c3ba6548/CUST-000003.json
+2025-10-17 14:08:03        286 indexes/parties-by-code/org-c3ba6548/CUST-000004.json
+2025-10-19 12:59:08        247 indexes/parties-by-code/org-c3ba6548/CUST-000005.json
+2025-10-19 12:59:48        258 indexes/parties-by-code/org-c3ba6548/CUST-000006.json
+2025-10-17 14:08:03        286 indexes/parties-by-code/org-c3ba6548/DRUG-000001.json
+2025-10-19 13:00:52        269 indexes/parties-by-code/org-c3ba6548/DRUG-000002.json
+2025-10-16 21:01:59        275 indexes/parties-by-code/org-c3ba6548/LOGI-000001.json
+2025-10-17 14:09:38        307 indexes/parties-by-code/org-c3ba6548/LOGI-000002.json
+
+Total index files: 91
+
+===========================================
+3. MASTER DATA
+===========================================
+2025-10-20 20:03:11       1670 master-data/locations/org-c3ba6548/loc-464f5f5c-337.json
+2025-10-20 20:01:26       1916 master-data/locations/org-c3ba6548/loc-7cef5bb3-91b.json
+2025-10-20 19:55:49       1664 master-data/locations/org-c3ba6548/loc-8575daeb-b1e.json
+2025-10-20 20:02:37       1671 master-data/locations/org-c3ba6548/loc-e8e15161-22e.json
+2025-10-20 19:54:07       1630 master-data/locations/org-c3ba6548/loc-e95c07f0-af1.json
+2025-10-20 11:20:19       1577 master-data/parties/org-c3ba6548/pty-19c055c1f68a.json
+2025-10-20 11:20:42        863 master-data/parties/org-c3ba6548/pty-2dd358a46668.json
+2025-10-16 20:53:10        810 master-data/parties/org-c3ba6548/pty-44e7a0511b63.json
+2025-10-19 13:00:52        546 master-data/parties/org-c3ba6548/pty-4ec92ca727df.json
+2025-10-19 12:51:34       1711 master-data/parties/org-c3ba6548/pty-73a177b3fa39.json
+2025-10-19 13:16:16        372 master-data/parties/org-c3ba6548/pty-8e5cb3ec423e.json
+2025-10-20 11:04:57        375 master-data/parties/org-c3ba6548/pty-d998b9adf223.json
+2025-10-19 12:59:08        720 master-data/parties/org-c3ba6548/pty-db67d6947a2f.json
+2025-10-16 20:54:00        799 master-data/parties/org-c3ba6548/pty-e2078465e674.json
+2025-10-19 13:27:48       2185 master-data/parties/org-c3ba6548/pty-f2ad9650a17f.json
+2025-10-16 14:29:15       1642 master-data/products/org-123/prd-68c51cb7db7e.json
+2025-10-16 14:28:26       1920 master-data/products/org-123/prd-756dcb5ce0b7.json
+2025-10-16 15:15:02       2535 master-data/products/org-123/prd-8afc86e2a5e0.json
+2025-10-16 14:28:26       2179 master-data/products/org-123/prd-bf814380f973.json
+2025-10-16 15:10:02       2432 master-data/products/org-123/prd-faece693923c.json
+
+Total master data files: 23
+
+===========================================
+4. INVENTORY
+===========================================
+2025-10-20 20:17:08        277 inventory/balances/org-c3ba6548/loc-464f5f5c-337/prd-aspirin-500mg.json
+2025-10-24 13:48:59       1013 inventory/balances/org-c3ba6548/loc-464f5f5c-337/prd-f345bab34ba4.json
+2025-10-20 20:18:58        277 inventory/balances/org-c3ba6548/loc-7cef5bb3-91b/prd-aspirin-500mg.json
+2025-10-24 14:53:04       3898 inventory/balances/org-c3ba6548/loc-7cef5bb3-91b/prd-f345bab34ba4.json
+2025-10-24 14:39:44       1000 inventory/balances/org-c3ba6548/loc-8575daeb-b1e/prd-f345bab34ba4.json
+2025-10-23 11:43:37        515 inventory/balances/org-c3ba6548/loc-e95c07f0-af1/prd-f345bab34ba4.json
+2025-10-23 11:35:32        563 inventory/counts/org-c3ba6548/2025/10/23/count-1c4ac24c.json
+2025-10-23 11:34:04        543 inventory/counts/org-c3ba6548/2025/10/23/count-4f9eba32.json
+2025-10-21 13:42:37        551 inventory/transactions/org-c3ba6548/2025/10/21/txn-84430167.json
+2025-10-21 13:49:26        551 inventory/transactions/org-c3ba6548/2025/10/21/txn-fe14bb91.json
+2025-10-23 11:34:46        672 inventory/transactions/org-c3ba6548/2025/10/23/txn-084b78fe.json
+2025-10-23 11:33:34        638 inventory/transactions/org-c3ba6548/2025/10/23/txn-2335472e.json
+2025-10-23 11:35:32        650 inventory/transactions/org-c3ba6548/2025/10/23/txn-2dd51bb9.json
+2025-10-23 11:36:22        662 inventory/transactions/org-c3ba6548/2025/10/23/txn-61a55c3a.json
+2025-10-23 11:32:11        638 inventory/transactions/org-c3ba6548/2025/10/23/txn-64893257.json
+2025-10-23 11:32:37        621 inventory/transactions/org-c3ba6548/2025/10/23/txn-6b5e7f0e.json
+2025-10-23 11:43:37        671 inventory/transactions/org-c3ba6548/2025/10/23/txn-7a7835f0.json
+2025-10-23 11:44:13        724 inventory/transactions/org-c3ba6548/2025/10/23/txn-b1a26c87.json
+2025-10-23 11:45:44        660 inventory/transactions/org-c3ba6548/2025/10/23/txn-dddf932d.json
+2025-10-23 11:39:21        674 inventory/transactions/org-c3ba6548/2025/10/23/txn-e5b1746c.json
+
+Total inventory files: 40

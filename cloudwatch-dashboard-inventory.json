@@ -1,0 +1,219 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/Lambda", "Invocations", { "stat": "Sum", "label": "Total Invocations", "color": "#2ca02c" } ],
+          [ ".", "Errors", { "stat": "Sum", "label": "Errors", "color": "#d62728", "yAxis": "right" } ],
+          [ ".", "Throttles", { "stat": "Sum", "label": "Throttles", "color": "#ff7f0e", "yAxis": "right" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "inventory_manage - Invocations & Errors",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Count",
+            "showUnits": false
+          },
+          "right": {
+            "label": "Errors/Throttles",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "FunctionName": "inventory_manage"
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/Lambda", "Duration", { "stat": "Average", "label": "Avg Duration", "color": "#1f77b4" } ],
+          [ "...", { "stat": "p99", "label": "p99 Duration", "color": "#ff7f0e" } ],
+          [ "...", { "stat": "Maximum", "label": "Max Duration", "color": "#d62728" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "inventory_manage - Duration (ms)",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Milliseconds",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "FunctionName": "inventory_manage"
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 0
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/Lambda", "ConcurrentExecutions", { "stat": "Maximum", "label": "Concurrent Executions", "color": "#9467bd" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "inventory_manage - Concurrency",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Count",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "FunctionName": "inventory_manage"
+        }
+      },
+      "width": 8,
+      "height": 6,
+      "x": 0,
+      "y": 6
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/Lambda", "IteratorAge", { "stat": "Maximum", "label": "Iterator Age", "color": "#e377c2" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "inventory_manage - Iterator Age",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Milliseconds",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "FunctionName": "inventory_manage"
+        }
+      },
+      "width": 8,
+      "height": 6,
+      "x": 8,
+      "y": 6
+    },
+    {
+      "type": "log",
+      "properties": {
+        "query": "SOURCE '/aws/lambda/inventory_manage'\n| fields @timestamp, operation, duration_ms, success\n| filter event_type = 'operation_end'\n| stats count() by operation, success\n| sort count desc",
+        "region": "eu-central-1",
+        "title": "inventory_manage - Operations Summary",
+        "stacked": false
+      },
+      "width": 8,
+      "height": 6,
+      "x": 16,
+      "y": 6
+    },
+    {
+      "type": "log",
+      "properties": {
+        "query": "SOURCE '/aws/lambda/inventory_manage'\n| fields @timestamp, @message\n| filter @message like /ERROR/\n| sort @timestamp desc\n| limit 20",
+        "region": "eu-central-1",
+        "title": "inventory_manage - Recent Errors",
+        "stacked": false
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 12
+    },
+    {
+      "type": "log",
+      "properties": {
+        "query": "SOURCE '/aws/lambda/inventory_manage'\n| fields @timestamp, operation, duration_ms\n| filter event_type = 'operation_end'\n| stats avg(duration_ms) as avg_duration, max(duration_ms) as max_duration, pct(duration_ms, 95) as p95_duration by operation\n| sort avg_duration desc",
+        "region": "eu-central-1",
+        "title": "inventory_manage - Performance by Operation",
+        "stacked": false
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 12
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/States", "ExecutionsFailed", { "stat": "Sum", "label": "Failed Executions", "color": "#d62728" } ],
+          [ ".", "ExecutionsSucceeded", { "stat": "Sum", "label": "Successful Executions", "color": "#2ca02c" } ],
+          [ ".", "ExecutionsStarted", { "stat": "Sum", "label": "Started Executions", "color": "#1f77b4" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Step Functions - GL Posting Workflow",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Count",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "StateMachineArn": "arn:aws:states:eu-central-1:838559287915:stateMachine:erp-gl-posting-workflow"
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 18
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/SQS", "ApproximateNumberOfMessagesVisible", { "stat": "Average", "label": "Messages in DLQ", "color": "#d62728" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "SQS DLQ - Failed GL Postings",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Count",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "QueueName": "erp-gl-posting-dlq"
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alert Threshold",
+              "value": 1,
+              "fill": "above",
+              "color": "#d62728"
+            }
+          ]
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 18
+    }
+  ]
+}

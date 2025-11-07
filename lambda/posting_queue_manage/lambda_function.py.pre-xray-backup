@@ -1,0 +1,434 @@
+"""
+Posting Queue Management Lambda Function
+Manages the failed posting queue system for GL posting recovery
+
+Operations:
+- LIST_FAILED: Get all failed postings
+- GET_FAILED: Get specific failed posting
+- RETRY: Manually retry a failed posting
+- BULK_RETRY: Retry all failed postings
+- MARK_RESOLVED: Mark as manually resolved
+- GET_STATISTICS: Dashboard statistics
+"""
+
+import json
+from s3_paths import get_posting_queue_path
+import boto3
+import os
+from datetime import datetime, timedelta
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- CLIENTS ----------
+s3 = boto3.client('s3', region_name=REGION)
+sfn = boto3.client('stepfunctions', region_name=REGION)
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+    return resp.get('ETag', '').strip('"')
+
+def _list_objects(prefix):
+    """List all objects under a prefix"""
+    objects = []
+    try:
+        paginator = s3.get_paginator('list_objects_v2')
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+
+        for page in pages:
+            if 'Contents' not in page:
+                continue
+            for obj in page['Contents']:
+                # Skip .info.json marker files
+                if obj['Key'].endswith('.info.json'):
+                    continue
+                objects.append(obj['Key'])
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'NoSuchBucket':
+            raise
+
+    return objects
+
+def list_failed_postings(org_id=None):
+    """List all failed postings, optionally filtered by org"""
+    prefix = f"system/posting-queue/failed/{org_id}/" if org_id else "system/posting-queue/failed/"
+
+    failed_keys = _list_objects(prefix)
+    failed_postings = []
+
+    for key in failed_keys:
+        posting = _get_json(key)
+        if posting:
+            failed_postings.append(posting)
+
+    # Sort by last attempt date (most recent first)
+    failed_postings.sort(key=lambda x: x.get('last_attempt_at', ''), reverse=True)
+
+    return failed_postings
+
+def get_failed_posting(posting_id):
+    """Get specific failed posting by ID"""
+    # Search in failed folder
+    prefix = f"system/posting-queue/failed/"
+    failed_keys = _list_objects(prefix)
+
+    for key in failed_keys:
+        posting = _get_json(key)
+        if posting and posting.get('posting_id') == posting_id:
+            return posting, key
+
+    return None, None
+
+def retry_posting(posting_id):
+    """Retry a specific failed posting by re-executing the Step Functions workflow"""
+    posting, key = get_failed_posting(posting_id)
+
+    if not posting:
+        return {
+            'success': False,
+            'error': f'Posting {posting_id} not found'
+        }
+
+    # Get the workflow execution ARN
+    workflow_arn = posting.get('workflow_execution_arn')
+    state_machine_arn = posting.get('state_machine_arn')
+
+    if not state_machine_arn:
+        return {
+            'success': False,
+            'error': 'No state machine ARN found for this posting'
+        }
+
+    try:
+        # Move to retrying folder
+        org_id = posting['organization_id']
+        doc_type = posting['document_type']
+        doc_id = posting['document_id']
+        retrying_key = f"system/posting-queue/retrying/{org_id}/{doc_type}/{doc_id}.json"
+
+        posting['status'] = 'RETRYING'
+        posting['retry_attempt'] = posting.get('attempts', 0) + 1
+        posting['retry_started_at'] = _iso()
+
+        _put_json(retrying_key, posting)
+
+        # Delete from failed folder
+        s3.delete_object(Bucket=BUCKET, Key=key)
+
+        # Start new Step Functions execution
+        execution_input = posting.get('workflow_input', {})
+
+        response = sfn.start_execution(
+            stateMachineArn=state_machine_arn,
+            name=f"{posting_id}-retry-{posting['retry_attempt']}",
+            input=json.dumps(execution_input, default=str)
+        )
+
+        posting['workflow_execution_arn'] = response['executionArn']
+        _put_json(retrying_key, posting)
+
+        return {
+            'success': True,
+            'posting_id': posting_id,
+            'execution_arn': response['executionArn'],
+            'retry_attempt': posting['retry_attempt']
+        }
+
+    except Exception as e:
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+def bulk_retry_failed(org_id=None, max_retries=10):
+    """Retry all failed postings (up to max_retries)"""
+    failed = list_failed_postings(org_id)
+
+    results = {
+        'total_failed': len(failed),
+        'retried': 0,
+        'skipped': 0,
+        'errors': []
+    }
+
+    for posting in failed[:max_retries]:
+        posting_id = posting.get('posting_id')
+        retry_result = retry_posting(posting_id)
+
+        if retry_result.get('success'):
+            results['retried'] += 1
+        else:
+            results['skipped'] += 1
+            results['errors'].append({
+                'posting_id': posting_id,
+                'error': retry_result.get('error')
+            })
+
+    return results
+
+def mark_resolved(posting_id, resolved_by, resolution_notes):
+    """Mark a failed posting as manually resolved"""
+    posting, key = get_failed_posting(posting_id)
+
+    if not posting:
+        return {
+            'success': False,
+            'error': f'Posting {posting_id} not found'
+        }
+
+    try:
+        posting['status'] = 'RESOLVED'
+        posting['resolved_at'] = _iso()
+        posting['resolved_by'] = resolved_by
+        posting['resolution'] = resolution_notes
+
+        # Move to posted folder (resolved is considered successful)
+        org_id = posting['organization_id']
+        doc_type = posting['document_type']
+        yyyy_mm = datetime.now().strftime('%Y-%m')
+        resolved_key = f"system/posting-queue/posted/{org_id}/{yyyy_mm}/{doc_type}/{posting['document_id']}.json"
+
+        _put_json(resolved_key, posting)
+
+        # Delete from failed folder
+        s3.delete_object(Bucket=BUCKET, Key=key)
+
+        return {
+            'success': True,
+            'posting_id': posting_id,
+            'resolved_at': posting['resolved_at']
+        }
+
+    except Exception as e:
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+def get_statistics(org_id=None):
+    """Get posting queue statistics for dashboard"""
+    org_prefix = f"{org_id}/" if org_id else ""
+
+    # Count pending
+    pending_keys = _list_objects(f"system/posting-queue/pending/{org_prefix}")
+    pending_count = len(pending_keys)
+
+    # Count failed
+    failed_keys = _list_objects(f"system/posting-queue/failed/{org_prefix}")
+    failed_count = len(failed_keys)
+
+    # Count retrying
+    retrying_keys = _list_objects(f"system/posting-queue/retrying/{org_prefix}")
+    retrying_count = len(retrying_keys)
+
+    # Count posted today
+    today = datetime.now().strftime('%Y-%m-%d')
+    yyyy_mm = datetime.now().strftime('%Y-%m')
+    posted_today_keys = _list_objects(f"system/posting-queue/posted/{org_prefix}{yyyy_mm}/")
+    posted_today_count = 0
+
+    for key in posted_today_keys:
+        posting = _get_json(key)
+        if posting and posting.get('resolved_at', '').startswith(today):
+            posted_today_count += 1
+
+    # Failed by type
+    failed_by_type = {}
+    for key in failed_keys:
+        posting = _get_json(key)
+        if posting:
+            doc_type = posting.get('document_type', 'UNKNOWN')
+            failed_by_type[doc_type] = failed_by_type.get(doc_type, 0) + 1
+
+    return {
+        'organization_id': org_id or 'ALL',
+        'timestamp': _iso(),
+        'counts': {
+            'pending': pending_count,
+            'failed': failed_count,
+            'retrying': retrying_count,
+            'posted_today': posted_today_count
+        },
+        'failed_by_type': failed_by_type,
+        'health_status': 'CRITICAL' if failed_count > 10 else 'WARNING' if failed_count > 0 else 'HEALTHY'
+    }
+
+def lambda_handler(event, context):
+    """
+    Posting Queue Management Lambda Handler
+
+    Operations:
+    - LIST_FAILED
+    - GET_FAILED
+    - RETRY
+    - BULK_RETRY
+    - MARK_RESOLVED
+    - GET_STATISTICS
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if 'body' in event:
+                payload = json.loads(event['body'])
+            else:
+                payload = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid input format'})
+            }
+
+        operation = payload.get('operation')
+
+        if not operation:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Missing operation parameter'})
+            }
+
+        # Route to operations
+        if operation == 'LIST_FAILED':
+            org_id = payload.get('organization_id')
+            failed_postings = list_failed_postings(org_id)
+
+            return {
+                'statusCode': 200,
+                'body': json.dumps({
+                    'operation': 'LIST_FAILED',
+                    'count': len(failed_postings),
+                    'postings': failed_postings
+                })
+            }
+
+        elif operation == 'GET_FAILED':
+            posting_id = payload.get('posting_id')
+            if not posting_id:
+                return {
+                    'statusCode': 400,
+                    'body': json.dumps({'error': 'Missing posting_id'})
+                }
+
+            posting, _ = get_failed_posting(posting_id)
+
+            if not posting:
+                return {
+                    'statusCode': 404,
+                    'body': json.dumps({'error': f'Posting {posting_id} not found'})
+                }
+
+            return {
+                'statusCode': 200,
+                'body': json.dumps({
+                    'operation': 'GET_FAILED',
+                    'posting': posting
+                })
+            }
+
+        elif operation == 'RETRY':
+            posting_id = payload.get('posting_id')
+            if not posting_id:
+                return {
+                    'statusCode': 400,
+                    'body': json.dumps({'error': 'Missing posting_id'})
+                }
+
+            result = retry_posting(posting_id)
+
+            return {
+                'statusCode': 200 if result.get('success') else 500,
+                'body': json.dumps({
+                    'operation': 'RETRY',
+                    'result': result
+                })
+            }
+
+        elif operation == 'BULK_RETRY':
+            org_id = payload.get('organization_id')
+            max_retries = payload.get('max_retries', 10)
+
+            result = bulk_retry_failed(org_id, max_retries)
+
+            return {
+                'statusCode': 200,
+                'body': json.dumps({
+                    'operation': 'BULK_RETRY',
+                    'result': result
+                })
+            }
+
+        elif operation == 'MARK_RESOLVED':
+            posting_id = payload.get('posting_id')
+            resolved_by = payload.get('resolved_by')
+            resolution_notes = payload.get('resolution_notes')
+
+            if not posting_id or not resolved_by:
+                return {
+                    'statusCode': 400,
+                    'body': json.dumps({'error': 'Missing posting_id or resolved_by'})
+                }
+
+            result = mark_resolved(posting_id, resolved_by, resolution_notes)
+
+            return {
+                'statusCode': 200 if result.get('success') else 500,
+                'body': json.dumps({
+                    'operation': 'MARK_RESOLVED',
+                    'result': result
+                })
+            }
+
+        elif operation == 'GET_STATISTICS':
+            org_id = payload.get('organization_id')
+            stats = get_statistics(org_id)
+
+            return {
+                'statusCode': 200,
+                'body': json.dumps({
+                    'operation': 'GET_STATISTICS',
+                    'statistics': stats
+                })
+            }
+
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Unknown operation: {operation}'})
+            }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }

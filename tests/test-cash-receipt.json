@@ -1,0 +1,19 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "receipt_date": "2025-11-03",
+  "customer_id": "cust-001",
+  "payment_method": "CHECK",
+  "reference_number": "CHK-123456",
+  "payment_amount": 100.00,
+  "apply_to_invoices": [
+    {
+      "invoice_id": "inv-test-001",
+      "amount_to_apply": 100.00
+    }
+  ],
+  "user_context": {
+    "user_id": "test-user-001",
+    "username": "test@example.com"
+  }
+}

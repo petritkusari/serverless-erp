@@ -1,0 +1,22 @@
+Function Name: journal_entry_create
+Runtime: Python 3.12
+Handler: lambda_function.lambda_handler
+Architecture: ARM64
+Memory: 512 MB
+Timeout: 60 seconds (increased for balance updates)
+IAM Role: ERP-Lambda-Execution-Role
+
+Environment Variables:
+  ERP_BUCKET: erp-serv-acc-dev-europe-frankfurt
+
+Required S3 Permissions:
+  - s3:GetObject on master-data/accounts/*
+  - s3:PutObject on transactions/journal-entries/*
+  - s3:GetObject on transactions/account-balances/*
+  - s3:PutObject on transactions/account-balances/*
+  - s3:PutObject on indexes/journal-entries-by-*/*
+  - s3:PutObject on audit-logs/*/*/*/*
+
+Description:
+Posts journal entries with full validation (debits=credits), updates account balances,
+creates indexes, and maintains audit trail. Implements optimistic locking for balance updates.

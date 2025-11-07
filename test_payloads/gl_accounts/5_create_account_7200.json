@@ -1,0 +1,11 @@
+{
+  "organization_id": "org-c3ba6548",
+  "account_code": "7200",
+  "account_name": "Loss on Sale of Assets",
+  "account_type": "Expense",
+  "normal_balance": "Debit",
+  "is_active": true,
+  "is_system_account": false,
+  "description": "Loss realized on disposal of fixed assets",
+  "currency_code": "EUR"
+}

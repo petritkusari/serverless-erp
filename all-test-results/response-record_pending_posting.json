@@ -1,0 +1,1 @@
+{"statusCode": 400, "error": "Missing required fields: organization_id, document_type, document_id"}

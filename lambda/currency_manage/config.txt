@@ -1,0 +1,10 @@
+Function: currency_manage
+Runtime: python3.12
+Handler: lambda_function.lambda_handler
+Role: ERP-Lambda-Execution-Role
+Memory: 512 MB
+Timeout: 30 seconds
+Architecture: arm64
+Environment Variables:
+  BUCKET_NAME: erp-serv-acc-dev-europe-frankfurt
+Description: Currency master data management with support for 180+ world currencies

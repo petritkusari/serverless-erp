@@ -1,0 +1,96 @@
+{
+  "Comment": "Recurring Journal Posting Workflow with automatic retry and failed posting tracking",
+  "StartAt": "RecordPendingPosting",
+  "States": {
+    "RecordPendingPosting": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:record_pending_posting",
+      "Comment": "Track this posting attempt in posting-queue/pending/",
+      "ResultPath": "$.posting_tracking",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "PostJournalEntry"
+    },
+    "PostJournalEntry": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:journal_entry_create",
+      "Comment": "Post the journal entry to GL with automatic retry",
+      "Parameters": {
+        "organization_id.$": "$.journal_entry_payload.organization_id",
+        "entry_date.$": "$.journal_entry_payload.entry_date",
+        "posting_date.$": "$.journal_entry_payload.posting_date",
+        "period.$": "$.journal_entry_payload.period",
+        "source_type.$": "$.journal_entry_payload.source_type",
+        "reference.$": "$.journal_entry_payload.reference",
+        "description.$": "$.journal_entry_payload.description",
+        "currency.$": "$.journal_entry_payload.currency",
+        "lines.$": "$.journal_entry_payload.lines",
+        "user_id.$": "$.journal_entry_payload.user_id"
+      },
+      "ResultPath": "$.journal_entry_result",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PostingFailed"
+        }
+      ],
+      "Next": "MarkPosted"
+    },
+    "MarkPosted": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:mark_posting_success",
+      "Comment": "Move to posting-queue/posted/ - success!",
+      "ResultPath": "$.posting_success",
+      "Next": "Success"
+    },
+    "PostingFailed": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:record_posting_failure",
+      "Comment": "Record failure in posting-queue/failed/ for retry",
+      "ResultPath": "$.posting_failure",
+      "Next": "SendFailureAlert"
+    },
+    "SendFailureAlert": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:eu-central-1:838559287915:posting-failed-critical",
+        "Subject": "CRITICAL: Recurring Journal GL Posting Failed",
+        "Message": {
+          "default": "Recurring Journal GL posting failed and has been recorded for retry. Check posting queue for details."
+        }
+      },
+      "ResultPath": "$.alert_result",
+      "Next": "FailedButRecorded"
+    },
+    "FailedButRecorded": {
+      "Type": "Succeed",
+      "Comment": "Recurring Journal saved but GL posting failed - recorded in failed queue for manual retry"
+    },
+    "Success": {
+      "Type": "Succeed",
+      "Comment": "Recurring Journal successfully posted to GL"
+    }
+  }
+}

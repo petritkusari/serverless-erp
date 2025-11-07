@@ -1,0 +1,115 @@
+"""
+Mark Posting Success Lambda Function
+Helper function to move successful postings from pending to posted folder
+"""
+
+import json
+from s3_paths import get_posting_queue_path
+import boto3
+import os
+from datetime import datetime
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- CLIENTS ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+# ---------- UTILS ----------
+def _iso():
+    return datetime.utcnow().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+
+def lambda_handler(event, context):
+    """
+    Mark posting as successful
+
+    Input:
+    {
+        "organization_id": "ORG001",
+        "document_type": "SALES_INVOICE",
+        "document_id": "inv-12345",
+        "journal_entry_id": "je-abc123",
+        "posting_id": "post-xyz789"
+    }
+    """
+
+    try:
+        org_id = event.get('organization_id')
+        doc_type = event.get('document_type')
+        doc_id = event.get('document_id')
+
+        if not all([org_id, doc_type, doc_id]):
+            return {
+                'statusCode': 400,
+                'error': 'Missing required fields'
+            }
+
+        # Get the pending posting record
+        pending_key = f"system/posting-queue/pending/{org_id}/{doc_type}/{doc_id}.json"
+        posting_record = _get_json(pending_key)
+
+        if not posting_record:
+            # May have been moved already, check retrying folder
+            retrying_key = f"system/posting-queue/retrying/{org_id}/{doc_type}/{doc_id}.json"
+            posting_record = _get_json(retrying_key)
+            if posting_record:
+                pending_key = retrying_key
+
+        if not posting_record:
+            return {
+                'statusCode': 404,
+                'error': f'Posting record not found for {doc_id}'
+            }
+
+        # Update record
+        posting_record['status'] = 'POSTED'
+        posting_record['posted_at'] = _iso()
+        posting_record['journal_entry_id'] = event.get('journal_entry_id')
+
+        # Move to posted folder (archive by month)
+        yyyy_mm = datetime.now().strftime('%Y-%m')
+        posted_key = f"system/posting-queue/posted/{org_id}/{yyyy_mm}/{doc_type}/{doc_id}.json"
+
+        _put_json(posted_key, posting_record)
+
+        # Delete from pending/retrying folder
+        try:
+            s3.delete_object(Bucket=BUCKET, Key=pending_key)
+        except:
+            pass  # May not exist if moved
+
+        return {
+            'statusCode': 200,
+            'message': 'Posting marked as successful',
+            'posting_id': posting_record.get('posting_id'),
+            'posted_at': posting_record['posted_at'],
+            'journal_entry_id': posting_record.get('journal_entry_id'),
+            's3_key': posted_key
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'error': str(e)
+        }

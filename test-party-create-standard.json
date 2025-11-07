@@ -1,0 +1,12 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "data": {
+    "party_types": ["customer"],
+    "party_name": "Test Party Corporation"
+  },
+  "user_context": {
+    "user_id": "usr-test-001",
+    "principal": "test@example.com"
+  }
+}

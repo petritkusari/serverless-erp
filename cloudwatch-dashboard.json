@@ -1,0 +1,271 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Invocations", {"stat": "Sum", "label": "inventory-receipt"}],
+          ["...", {"stat": "Sum", "label": "inventory-issue"}],
+          ["...", {"stat": "Sum", "label": "inventory-adjustment"}],
+          ["...", {"stat": "Sum", "label": "inventory-transfer"}],
+          ["...", {"stat": "Sum", "label": "inventory-balance"}],
+          ["...", {"stat": "Sum", "label": "inventory-reserve"}],
+          ["...", {"stat": "Sum", "label": "inventory-release"}],
+          ["...", {"stat": "Sum", "label": "inventory-expiring"}],
+          ["...", {"stat": "Sum", "label": "warehouse-create"}],
+          ["...", {"stat": "Sum", "label": "warehouse-get"}],
+          ["...", {"stat": "Sum", "label": "warehouse-get-by-code"}],
+          ["...", {"stat": "Sum", "label": "warehouse-list"}],
+          ["...", {"stat": "Sum", "label": "warehouse-search"}],
+          ["...", {"stat": "Sum", "label": "warehouse-update"}],
+          ["...", {"stat": "Sum", "label": "warehouse-delete"}],
+          ["...", {"stat": "Sum", "label": "warehouse-statistics"}]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Invocations - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Errors", {"stat": "Sum", "label": "inventory-receipt", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "inventory-issue", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "inventory-adjustment", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "inventory-transfer", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "inventory-balance", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "inventory-reserve", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "inventory-release", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "inventory-expiring", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-create", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-get", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-get-by-code", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-list", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-search", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-update", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-delete", "color": "#d62728"}],
+          ["...", {"stat": "Sum", "label": "warehouse-statistics", "color": "#d62728"}]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Errors - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 0
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Duration", {"stat": "Average", "label": "inventory-receipt"}],
+          ["...", {"stat": "Average", "label": "inventory-issue"}],
+          ["...", {"stat": "Average", "label": "inventory-adjustment"}],
+          ["...", {"stat": "Average", "label": "inventory-transfer"}],
+          ["...", {"stat": "Average", "label": "inventory-balance"}],
+          ["...", {"stat": "Average", "label": "inventory-reserve"}],
+          ["...", {"stat": "Average", "label": "inventory-release"}],
+          ["...", {"stat": "Average", "label": "inventory-expiring"}],
+          ["...", {"stat": "Average", "label": "warehouse-create"}],
+          ["...", {"stat": "Average", "label": "warehouse-get"}],
+          ["...", {"stat": "Average", "label": "warehouse-get-by-code"}],
+          ["...", {"stat": "Average", "label": "warehouse-list"}],
+          ["...", {"stat": "Average", "label": "warehouse-search"}],
+          ["...", {"stat": "Average", "label": "warehouse-update"}],
+          ["...", {"stat": "Average", "label": "warehouse-delete"}],
+          ["...", {"stat": "Average", "label": "warehouse-statistics"}]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Average Duration (ms) - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 6
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Throttles", {"stat": "Sum", "label": "inventory-receipt", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "inventory-issue", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "inventory-adjustment", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "inventory-transfer", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "inventory-balance", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "inventory-reserve", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "inventory-release", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "inventory-expiring", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-create", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-get", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-get-by-code", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-list", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-search", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-update", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-delete", "color": "#ff7f0e"}],
+          ["...", {"stat": "Sum", "label": "warehouse-statistics", "color": "#ff7f0e"}]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Throttles - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 6
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "ConcurrentExecutions", {"stat": "Maximum", "label": "inventory-receipt"}],
+          ["...", {"stat": "Maximum", "label": "inventory-issue"}],
+          ["...", {"stat": "Maximum", "label": "inventory-adjustment"}],
+          ["...", {"stat": "Maximum", "label": "inventory-transfer"}],
+          ["...", {"stat": "Maximum", "label": "inventory-balance"}],
+          ["...", {"stat": "Maximum", "label": "inventory-reserve"}],
+          ["...", {"stat": "Maximum", "label": "inventory-release"}],
+          ["...", {"stat": "Maximum", "label": "inventory-expiring"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-create"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-get"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-get-by-code"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-list"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-search"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-update"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-delete"}],
+          ["...", {"stat": "Maximum", "label": "warehouse-statistics"}]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Concurrent Executions - All Microservices",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 12
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [{"expression": "m1/m2*100", "label": "Error Rate %", "id": "e1", "color": "#d62728"}],
+          ["AWS/Lambda", "Errors", {"stat": "Sum", "id": "m1", "visible": false}],
+          [".", "Invocations", {"stat": "Sum", "id": "m2", "visible": false}]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Overall Error Rate (%)",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0,
+            "max": 100
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 12
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Duration", {"stat": "p99", "label": "P99 Duration"}],
+          ["...", {"stat": "p95", "label": "P95 Duration"}],
+          ["...", {"stat": "p90", "label": "P90 Duration"}],
+          ["...", {"stat": "Average", "label": "Average Duration"}]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "Duration Percentiles - All Functions",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 18
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Invocations", {"stat": "Sum", "label": "Total Invocations"}]
+        ],
+        "view": "singleValue",
+        "region": "eu-central-1",
+        "title": "Total Invocations (All Functions)",
+        "period": 300
+      },
+      "width": 6,
+      "height": 3,
+      "x": 12,
+      "y": 18
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          ["AWS/Lambda", "Errors", {"stat": "Sum", "label": "Total Errors"}]
+        ],
+        "view": "singleValue",
+        "region": "eu-central-1",
+        "title": "Total Errors (All Functions)",
+        "period": 300
+      },
+      "width": 6,
+      "height": 3,
+      "x": 18,
+      "y": 18
+    }
+  ]
+}

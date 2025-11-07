@@ -1,0 +1,43 @@
+================================================================================
+TESTING 6 PREVIOUSLY FAILING FUNCTIONS
+================================================================================
+
+[09:00:54] Found existing product: prd-03fb06974dda
+[09:00:54] No existing warehouse found
+
+1. Testing journal_entry_reverse...
+----------------------------------------
+[09:00:54] Testing journal_entry_create...
+  [FAIL] journal_entry_create - Missing required fields: journal_entry_code, journal_entry_name (997ms)
+  [SKIP] journal_entry_reverse - Failed to create test journal entry
+
+2. Testing bank_statement_import...
+----------------------------------------
+[09:00:55] Testing bank_account_create...
+  [FAIL] bank_account_create - bank_name and account_number are required (868ms)
+  [SKIP] bank_statement_import - Failed to create test bank account
+
+3. Testing inventory-receipt...
+----------------------------------------
+  [SKIP] inventory-receipt - Missing product or warehouse
+
+4. Testing inventory-issue...
+----------------------------------------
+  [SKIP] inventory-issue - Missing product or warehouse
+
+5. Testing inventory-adjustment...
+----------------------------------------
+  [SKIP] inventory-adjustment - Missing product or warehouse
+
+6. Testing inventory-transfer...
+----------------------------------------
+  [SKIP] inventory-transfer - No warehouse available
+
+================================================================================
+TEST SUMMARY
+================================================================================
+Passed: 0
+Failed: 6
+Total: 6
+Pass Rate: 0.0%
+================================================================================

@@ -1,0 +1,17 @@
+{
+  "operation": "receipt",
+  "data": {
+    "location_id": "loc-8cf2cfcb-e53",
+    "product_id": "prd-test-001",
+    "quantity": 5,
+    "batch_info": {
+      "batch_number": "BATCH-XRAY-TEST",
+      "expiry_date": "2026-12-31T23:59:59Z",
+      "cost_per_unit": 50.00
+    }
+  },
+  "user_context": {
+    "user_id": "xray-test-user",
+    "idempotency_key": "xray-test-receipt-001"
+  }
+}

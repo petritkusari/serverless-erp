@@ -1,0 +1,210 @@
+import json, os, boto3
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+MAX_RESULTS = 100
+DEFAULT_RESULTS = 50
+
+# ---------- UTILS ----------
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def list_s3_objects(prefix):
+    """List all objects with a given prefix"""
+    objects = []
+    paginator = s3.get_paginator('list_objects_v2')
+
+    try:
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+        for page in pages:
+            if 'Contents' in page:
+                objects.extend(page['Contents'])
+    except ClientError:
+        return []
+
+    return objects
+
+def get_customer_codes_from_index(index_prefix):
+    """Get customer codes from an index"""
+    objects = list_s3_objects(index_prefix)
+    customer_codes = []
+
+    for obj in objects:
+        key = obj['Key']
+        if key.endswith('.json'):
+            customer_code = key.split('/')[-1].replace('.json', '')
+            customer_codes.append(customer_code)
+
+    return set(customer_codes)
+
+def get_customer(org_id, customer_code):
+    """Get full customer details"""
+    customer_key = f"master-data/customers/{org_id}/{customer_code}.json"
+    return _get_json(customer_key)
+
+def filter_by_search(customers, search_term):
+    """Filter customers by search term (name, code, email)"""
+    if not search_term:
+        return customers
+
+    search_lower = search_term.lower()
+    filtered = []
+
+    for customer in customers:
+        if (search_lower in customer.get("customer_name", "").lower() or
+            search_lower in customer.get("customer_code", "").lower() or
+            search_lower in customer.get("contact_info", {}).get("email", "").lower()):
+            filtered.append(customer)
+
+    return filtered
+
+def format_customer_summary(customer):
+    """Format customer for list response (summary view)"""
+    return {
+        "customer_id": customer.get("customer_id"),
+        "customer_code": customer.get("customer_code"),
+        "customer_name": customer.get("customer_name"),
+        "customer_type": customer.get("customer_type"),
+        "email": customer.get("contact_info", {}).get("email"),
+        "phone": customer.get("contact_info", {}).get("phone"),
+        "status": customer.get("status"),
+        "total_outstanding": customer.get("balance", {}).get("total_outstanding"),
+        "credit_limit": customer.get("credit_limit"),
+        "currency_code": customer.get("currency_code")
+    }
+
+def paginate_results(results, page, page_size):
+    """Paginate results"""
+    start = (page - 1) * page_size
+    end = start + page_size
+
+    return {
+        "total_count": len(results),
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (len(results) + page_size - 1) // page_size,
+        "results": results[start:end]
+    }
+
+def lambda_handler(event, context):
+    """
+    List/search customers with filtering
+
+    Query Parameters:
+    - organization_id (required)
+    - status (optional): active/inactive
+    - search (optional): search in name, code, email
+    - page (optional): page number
+    - page_size (optional): results per page
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, dict):
+            if "queryStringParameters" in event:
+                params = event.get("queryStringParameters") or {}
+            else:
+                params = event
+        else:
+            params = {}
+
+        # Validate required parameters
+        org_id = params.get("organization_id")
+        if not org_id:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "organization_id is required"})
+            }
+
+        # Parse parameters
+        status = params.get("status")
+        search_term = params.get("search")
+        page = int(params.get("page", 1))
+        page_size = min(int(params.get("page_size", DEFAULT_RESULTS)), MAX_RESULTS)
+
+        customer_codes_set = None
+
+        # Strategy 1: Filter by status (uses status index)
+        if status:
+            index_prefix = f"indexes/customers-by-status/{org_id}/{status}/"
+            customer_codes_set = get_customer_codes_from_index(index_prefix)
+
+        # Get customer list
+        if customer_codes_set:
+            # Use filtered customer codes
+            customers_list = []
+            for customer_code in customer_codes_set:
+                customer = get_customer(org_id, customer_code)
+                if customer:
+                    customers_list.append(customer)
+        else:
+            # List all customers for organization
+            prefix = f"master-data/customers/{org_id}/"
+            objects = list_s3_objects(prefix)
+
+            customers_list = []
+            for obj in objects:
+                if obj['Key'].endswith('.json'):
+                    customer = _get_json(obj['Key'])
+                    if customer:
+                        customers_list.append(customer)
+
+        # Apply search filter
+        if search_term:
+            customers_list = filter_by_search(customers_list, search_term)
+
+        # Sort by customer_name
+        customers_list.sort(key=lambda x: x.get("customer_name", ""))
+
+        # Format for response
+        customer_summaries = [format_customer_summary(c) for c in customers_list]
+
+        # Paginate
+        result = paginate_results(customer_summaries, page, page_size)
+
+        # Success response
+        return {
+            "statusCode": 200,
+            "body": json.dumps({
+                "organization_id": org_id,
+                "filters": {
+                    "status": status,
+                    "search": search_term
+                },
+                **result
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

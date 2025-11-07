@@ -1,0 +1,1584 @@
+import json
+import os
+import uuid
+import secrets
+import datetime
+import boto3
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- CLIENTS ----------
+s3_client = boto3.client("s3", region_name=REGION)
+lambda_client = boto3.client("lambda", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+# Payment Types
+PAYMENT_TYPE_PAYMENT = "PAYMENT"
+PAYMENT_TYPE_PREPAYMENT = "PREPAYMENT"
+PAYMENT_TYPE_UNAPPLIED = "UNAPPLIED"
+PAYMENT_TYPE_VENDOR_REFUND = "VENDOR_REFUND"
+
+# Payment Methods
+PAYMENT_METHOD_CHECK = "CHECK"
+PAYMENT_METHOD_WIRE = "WIRE"
+PAYMENT_METHOD_ACH = "ACH"
+PAYMENT_METHOD_CREDIT_CARD = "CREDIT_CARD"
+
+# Status
+STATUS_DRAFT = "DRAFT"
+STATUS_CLEARED = "CLEARED"
+STATUS_VOID = "VOID"
+
+# GL Accounts
+ACCOUNTS_PAYABLE = "2100"
+CASH_IN_BANK = "1000"
+PREPAID_EXPENSES = "1300"
+VENDOR_CREDITS_RECEIVABLE = "1350"
+UNAPPLIED_VENDOR_PAYMENTS = "1360"
+PURCHASE_DISCOUNTS_TAKEN = "4100"
+
+
+def lambda_handler(event, context):
+    """
+    Enhanced Vendor Payment Handler
+
+    Supports comprehensive real-world AP scenarios:
+    - PAYMENT: Pay bills with optional early payment discount
+    - PREPAYMENT: Advance payment to vendor
+    - UNAPPLIED: Payment on account (allocate later)
+    - APPLY_UNAPPLIED: Apply unapplied payment to bills
+    - APPLY_PREPAYMENT: Apply prepayment to bill
+    - RECORD_VENDOR_CREDIT: Record vendor credit memo
+    - RECORD_VENDOR_REFUND: Record refund from vendor
+    - VOID: Void payment with GL reversal
+    - GET: Retrieve payment details
+    """
+
+    try:
+        # Parse event
+        if isinstance(event, str):
+            data = json.loads(event)
+        elif isinstance(event, dict):
+            data = event.get('body')
+            if isinstance(data, str):
+                data = json.loads(data)
+            else:
+                data = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid event format'})
+            }
+
+        operation = data.get('operation', 'CREATE')
+
+        # Route to appropriate handler
+        if operation == 'CREATE':
+            payment_type = data.get('payment_type', PAYMENT_TYPE_PAYMENT)
+
+            if payment_type == PAYMENT_TYPE_PREPAYMENT:
+                return create_prepayment(data)
+            elif payment_type == PAYMENT_TYPE_UNAPPLIED:
+                return create_unapplied_payment(data)
+            else:
+                return create_payment(data)
+
+        elif operation == 'APPLY_UNAPPLIED':
+            return apply_unapplied_payment(data)
+
+        elif operation == 'APPLY_PREPAYMENT':
+            return apply_prepayment_to_bill(data)
+
+        elif operation == 'RECORD_VENDOR_CREDIT':
+            return record_vendor_credit(data)
+
+        elif operation == 'RECORD_VENDOR_REFUND':
+            return record_vendor_refund(data)
+
+        elif operation == 'VOID':
+            return void_payment(data)
+
+        elif operation == 'GET':
+            return get_payment(data)
+
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Unknown operation: {operation}'})
+            }
+
+    except Exception as e:
+        print(f"Error in lambda_handler: {str(e)}")
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }
+
+
+def create_payment(data):
+    """
+    Create payment against vendor bills with optional early payment discount
+
+    Scenarios:
+    - Pay exact amount
+    - Pay with early payment discount
+    - Overpay (creates vendor credit)
+    - Partial payment
+    """
+
+    organization_id = data.get('organization_id')
+    vendor_code = data.get('vendor_code')
+    payment_amount = Decimal(str(data.get('payment_amount', 0)))
+
+    if not organization_id or not vendor_code:
+        raise ValueError("organization_id and vendor_code are required")
+
+    if payment_amount <= 0:
+        raise ValueError("payment_amount must be greater than zero")
+
+    user_context = data.get('user_context', {})
+    created_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    payment_date = data.get('payment_date', get_current_date())
+    payment_method = data.get('payment_method', PAYMENT_METHOD_CHECK)
+    pay_account_code = data.get('pay_account_code', CASH_IN_BANK)
+    reference_number = data.get('reference_number', '')
+    currency = data.get('currency', 'USD')
+    take_discounts = data.get('take_discounts', False)
+
+    applied_to_bills = data.get('applied_to_bills', [])
+    if not applied_to_bills:
+        raise ValueError("At least one bill must be specified for PAYMENT type")
+
+    # Get vendor
+    vendor = get_vendor(organization_id, vendor_code)
+    if not vendor:
+        raise ValueError(f"Vendor {vendor_code} not found")
+
+    payment_id = f"pmt-vend-{secrets.token_hex(6)}"
+    payment_number = generate_payment_number(organization_id, payment_date)
+
+    print(f"Creating PAYMENT: {payment_number} for {payment_amount} to vendor {vendor_code}")
+
+    # Process bill allocations
+    allocations = []
+    total_allocated = Decimal('0')
+    total_discount = Decimal('0')
+
+    for allocation in applied_to_bills:
+        bill_id = allocation.get('bill_id')
+        bill_date = allocation.get('bill_date')
+        amount_to_pay = Decimal(str(allocation.get('applied_amount', 0)))
+        take_discount_this_bill = allocation.get('take_discount', take_discounts)
+
+        if amount_to_pay <= 0:
+            raise ValueError(f"Applied amount must be greater than zero for bill {bill_id}")
+
+        # Get bill
+        bill = get_bill(organization_id, bill_id, bill_date)
+        balance_due = Decimal(str(bill['totals']['balance_due']))
+
+        # Calculate early payment discount if applicable
+        discount_taken = Decimal('0')
+        if take_discount_this_bill:
+            discount_taken = calculate_early_payment_discount(bill, payment_date)
+            if discount_taken > 0:
+                print(f"Early payment discount: {discount_taken} on bill {bill.get('bill_number')}")
+
+        # Total amount clearing from bill = payment + discount
+        total_clearing = amount_to_pay + discount_taken
+
+        if total_clearing > balance_due:
+            raise ValueError(
+                f"Payment {amount_to_pay} + discount {discount_taken} = {total_clearing} "
+                f"exceeds bill balance {balance_due} for bill {bill.get('bill_number')}"
+            )
+
+        allocations.append({
+            'bill_id': bill_id,
+            'bill_number': bill.get('bill_number'),
+            'bill_date': bill_date,
+            'applied_amount': str(amount_to_pay.quantize(Decimal('0.01'))),
+            'discount_taken': str(discount_taken.quantize(Decimal('0.01'))),
+            'total_cleared': str(total_clearing.quantize(Decimal('0.01'))),
+            'bill_total': str(Decimal(bill['totals']['total_amount']).quantize(Decimal('0.01'))),
+            'remaining_balance': str((balance_due - total_clearing).quantize(Decimal('0.01')))
+        })
+
+        total_allocated += amount_to_pay
+        total_discount += discount_taken
+
+    # Check for overpayment
+    if total_allocated > payment_amount:
+        raise ValueError(
+            f"Total allocated {total_allocated} exceeds payment amount {payment_amount}"
+        )
+
+    # Calculate unapplied/overpayment (vendor credit)
+    vendor_credit_amount = payment_amount - total_allocated
+
+    # Build payment document
+    payment = {
+        'payment_id': payment_id,
+        'payment_number': payment_number,
+        'payment_type': PAYMENT_TYPE_PAYMENT,
+        'organization_id': organization_id,
+        'vendor': {
+            'vendor_id': vendor['vendor_id'],
+            'vendor_code': vendor_code,
+            'vendor_name': vendor['vendor_name']
+        },
+        'payment_date': payment_date,
+        'payment_method': payment_method,
+        'reference_number': reference_number,
+        'pay_from_account': {
+            'account_code': pay_account_code,
+            'account_name': 'Cash in Bank'
+        },
+        'currency_code': currency,
+        'payment_amount': str(payment_amount.quantize(Decimal('0.01'))),
+        'applied_amount': str(total_allocated.quantize(Decimal('0.01'))),
+        'discount_taken': str(total_discount.quantize(Decimal('0.01'))),
+        'vendor_credit_amount': str(vendor_credit_amount.quantize(Decimal('0.01'))),
+        'status': STATUS_DRAFT,
+        'allocations': allocations,
+        'gl_posting': {
+            'is_posted': False,
+            'journal_entry_id': None,
+            'posted_date': None,
+            'posted_by': None
+        },
+        'metadata': {
+            'created_at': get_current_timestamp(),
+            'created_by': created_by,
+            'updated_at': get_current_timestamp(),
+            'updated_by': created_by,
+            'version': 1
+        },
+        'notes': data.get('notes', '')
+    }
+
+    # Auto-post if requested
+    auto_post = data.get('auto_post', True)
+    if auto_post:
+        # Apply payments to bills
+        apply_payments_to_bills(payment, user_context)
+
+        # Post to GL
+        journal_entry_id = post_payment_to_gl(payment, user_context)
+        payment['status'] = STATUS_CLEARED
+        payment['gl_posting']['is_posted'] = True
+        payment['gl_posting']['journal_entry_id'] = journal_entry_id
+        payment['gl_posting']['posted_date'] = get_current_timestamp()
+        payment['gl_posting']['posted_by'] = created_by
+
+        # Update vendor balance
+        total_ap_reduction = total_allocated + total_discount
+        update_vendor_balance(organization_id, vendor_code, -total_ap_reduction)
+
+    # Save payment
+    save_payment(payment)
+
+    print(f"Payment created: {payment_number} - Paid: {payment_amount}, Discount: {total_discount}, Vendor Credit: {vendor_credit_amount}")
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': f'Payment {payment_number} created successfully',
+            'payment_id': payment_id,
+            'payment_number': payment_number,
+            'payment_type': PAYMENT_TYPE_PAYMENT,
+            'status': payment['status'],
+            'payment_amount': str(payment_amount.quantize(Decimal('0.01'))),
+            'applied_amount': str(total_allocated.quantize(Decimal('0.01'))),
+            'discount_taken': str(total_discount.quantize(Decimal('0.01'))),
+            'vendor_credit_amount': str(vendor_credit_amount.quantize(Decimal('0.01'))),
+            'currency': currency,
+            'allocations': allocations,
+            'payment': payment
+        }, default=str)
+    }
+
+
+def create_prepayment(data):
+    """
+    Create advance payment to vendor (prepaid expense)
+
+    Scenario: Pay vendor BEFORE receiving goods/services
+    """
+
+    organization_id = data.get('organization_id')
+    vendor_code = data.get('vendor_code')
+    payment_amount = Decimal(str(data.get('payment_amount', 0)))
+
+    if not organization_id or not vendor_code:
+        raise ValueError("organization_id and vendor_code are required")
+
+    if payment_amount <= 0:
+        raise ValueError("payment_amount must be greater than zero")
+
+    user_context = data.get('user_context', {})
+    created_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    payment_date = data.get('payment_date', get_current_date())
+    payment_method = data.get('payment_method', PAYMENT_METHOD_WIRE)
+    pay_account_code = data.get('pay_account_code', CASH_IN_BANK)
+    reference_number = data.get('reference_number', '')
+    currency = data.get('currency', 'USD')
+
+    # Get vendor
+    vendor = get_vendor(organization_id, vendor_code)
+    if not vendor:
+        raise ValueError(f"Vendor {vendor_code} not found")
+
+    payment_id = f"pmt-vend-{secrets.token_hex(6)}"
+    payment_number = generate_payment_number(organization_id, payment_date)
+
+    print(f"Creating PREPAYMENT: {payment_number} for {payment_amount}")
+
+    # Build prepayment document
+    payment = {
+        'payment_id': payment_id,
+        'payment_number': payment_number,
+        'payment_type': PAYMENT_TYPE_PREPAYMENT,
+        'organization_id': organization_id,
+        'vendor': {
+            'vendor_id': vendor['vendor_id'],
+            'vendor_code': vendor_code,
+            'vendor_name': vendor['vendor_name']
+        },
+        'payment_date': payment_date,
+        'payment_method': payment_method,
+        'reference_number': reference_number,
+        'pay_from_account': {
+            'account_code': pay_account_code,
+            'account_name': 'Cash in Bank'
+        },
+        'currency_code': currency,
+        'payment_amount': str(payment_amount.quantize(Decimal('0.01'))),
+        'unapplied_amount': str(payment_amount.quantize(Decimal('0.01'))),
+        'status': STATUS_DRAFT,
+        'allocations': [],
+        'gl_posting': {
+            'is_posted': False,
+            'journal_entry_id': None,
+            'posted_date': None,
+            'posted_by': None
+        },
+        'metadata': {
+            'created_at': get_current_timestamp(),
+            'created_by': created_by,
+            'updated_at': get_current_timestamp(),
+            'updated_by': created_by,
+            'version': 1
+        },
+        'notes': data.get('notes', '')
+    }
+
+    # Auto-post if requested
+    auto_post = data.get('auto_post', True)
+    if auto_post:
+        journal_entry_id = post_prepayment_to_gl(payment, user_context)
+        payment['status'] = STATUS_CLEARED
+        payment['gl_posting']['is_posted'] = True
+        payment['gl_posting']['journal_entry_id'] = journal_entry_id
+        payment['gl_posting']['posted_date'] = get_current_timestamp()
+        payment['gl_posting']['posted_by'] = created_by
+
+    # Save payment
+    save_payment(payment)
+
+    print(f"Prepayment created: {payment_number} - {payment_amount}")
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': f'Prepayment {payment_number} created successfully',
+            'payment_id': payment_id,
+            'payment_number': payment_number,
+            'payment_type': PAYMENT_TYPE_PREPAYMENT,
+            'status': payment['status'],
+            'payment_amount': str(payment_amount.quantize(Decimal('0.01'))),
+            'unapplied_amount': str(payment_amount.quantize(Decimal('0.01'))),
+            'currency': currency,
+            'payment': payment
+        }, default=str)
+    }
+
+
+def create_unapplied_payment(data):
+    """
+    Create unapplied payment on account
+
+    Scenario: Pay vendor without specifying bills (AP will allocate later)
+    """
+
+    organization_id = data.get('organization_id')
+    vendor_code = data.get('vendor_code')
+    payment_amount = Decimal(str(data.get('payment_amount', 0)))
+
+    if not organization_id or not vendor_code:
+        raise ValueError("organization_id and vendor_code are required")
+
+    if payment_amount <= 0:
+        raise ValueError("payment_amount must be greater than zero")
+
+    user_context = data.get('user_context', {})
+    created_by = user_context.get('user_id', user_context.get('username', 'system'))
+
+    payment_date = data.get('payment_date', get_current_date())
+    payment_method = data.get('payment_method', PAYMENT_METHOD_CHECK)
+    pay_account_code = data.get('pay_account_code', CASH_IN_BANK)
+    reference_number = data.get('reference_number', '')
+    currency = data.get('currency', 'USD')
+
+    # Get vendor
+    vendor = get_vendor(organization_id, vendor_code)
+    if not vendor:
+        raise ValueError(f"Vendor {vendor_code} not found")
+
+    payment_id = f"pmt-vend-{secrets.token_hex(6)}"
+    payment_number = generate_payment_number(organization_id, payment_date)
+
+    print(f"Creating UNAPPLIED PAYMENT: {payment_number} for {payment_amount}")
+
+    # Build unapplied payment document
+    payment = {
+        'payment_id': payment_id,
+        'payment_number': payment_number,
+        'payment_type': PAYMENT_TYPE_UNAPPLIED,
+        'organization_id': organization_id,
+        'vendor': {
+            'vendor_id': vendor['vendor_id'],
+            'vendor_code': vendor_code,
+            'vendor_name': vendor['vendor_name']
+        },
+        'payment_date': payment_date,
+        'payment_method': payment_method,
+        'reference_number': reference_number,
+        'pay_from_account': {
+            'account_code': pay_account_code,
+            'account_name': 'Cash in Bank'
+        },
+        'currency_code': currency,
+        'payment_amount': str(payment_amount.quantize(Decimal('0.01'))),
+        'unapplied_amount': str(payment_amount.quantize(Decimal('0.01'))),
+        'status': STATUS_DRAFT,
+        'allocations': [],
+        'gl_posting': {
+            'is_posted': False,
+            'journal_entry_id': None,
+            'posted_date': None,
+            'posted_by': None
+        },
+        'metadata': {
+            'created_at': get_current_timestamp(),
+            'created_by': created_by,
+            'updated_at': get_current_timestamp(),
+            'updated_by': created_by,
+            'version': 1
+        },
+        'notes': data.get('notes', '')
+    }
+
+    # Auto-post if requested
+    auto_post = data.get('auto_post', True)
+    if auto_post:
+        journal_entry_id = post_unapplied_to_gl(payment, user_context)
+        payment['status'] = STATUS_CLEARED
+        payment['gl_posting']['is_posted'] = True
+        payment['gl_posting']['journal_entry_id'] = journal_entry_id
+        payment['gl_posting']['posted_date'] = get_current_timestamp()
+        payment['gl_posting']['posted_by'] = created_by
+
+    # Save payment
+    save_payment(payment)
+
+    print(f"Unapplied payment created: {payment_number} - {payment_amount}")
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': f'Unapplied payment {payment_number} created successfully',
+            'payment_id': payment_id,
+            'payment_number': payment_number,
+            'payment_type': PAYMENT_TYPE_UNAPPLIED,
+            'status': payment['status'],
+            'payment_amount': str(payment_amount.quantize(Decimal('0.01'))),
+            'unapplied_amount': str(payment_amount.quantize(Decimal('0.01'))),
+            'currency': currency,
+            'payment': payment
+        }, default=str)
+    }
+
+
+def apply_unapplied_payment(data):
+    """
+    Apply unapplied payment to bills
+
+    Scenario: AP clerk allocates payment on account to specific bills
+    """
+
+    payment_id = data.get('payment_id')
+    if not payment_id:
+        raise ValueError("payment_id is required")
+
+    allocations = data.get('allocations', [])
+    if not allocations:
+        raise ValueError("At least one allocation is required")
+
+    user_context = data.get('user_context', {})
+
+    # Get payment
+    payment = get_payment_document(payment_id)
+
+    if payment['status'] != STATUS_CLEARED:
+        raise ValueError(f"Can only apply cleared payments. Current status: {payment['status']}")
+
+    if payment['payment_type'] != PAYMENT_TYPE_UNAPPLIED:
+        raise ValueError(f"Can only apply UNAPPLIED payment type. This is: {payment['payment_type']}")
+
+    unapplied_available = Decimal(payment['unapplied_amount'])
+    if unapplied_available <= 0:
+        raise ValueError(f"No unapplied amount available on payment {payment['payment_number']}")
+
+    print(f"Applying unapplied payment {payment['payment_number']}: {unapplied_available} available")
+
+    # Process allocations
+    processed_allocations = []
+    total_to_apply = Decimal('0')
+
+    for alloc in allocations:
+        bill_id = alloc.get('bill_id')
+        bill_date = alloc.get('bill_date')
+        amount_to_apply = Decimal(str(alloc.get('amount', 0)))
+
+        if amount_to_apply <= 0:
+            raise ValueError(f"Allocation amount must be greater than zero for bill {bill_id}")
+
+        # Get bill
+        bill = get_bill(payment['organization_id'], bill_id, bill_date)
+        balance_due = Decimal(str(bill['totals']['balance_due']))
+
+        if amount_to_apply > balance_due:
+            raise ValueError(
+                f"Cannot apply {amount_to_apply} to bill {bill.get('bill_number')} - only {balance_due} due"
+            )
+
+        processed_allocations.append({
+            'bill_id': bill_id,
+            'bill_number': bill.get('bill_number'),
+            'bill_date': bill_date,
+            'amount_applied': str(amount_to_apply.quantize(Decimal('0.01')))
+        })
+
+        total_to_apply += amount_to_apply
+
+    if total_to_apply > unapplied_available:
+        raise ValueError(
+            f"Total to apply ({total_to_apply}) exceeds unapplied amount available ({unapplied_available})"
+        )
+
+    # Apply payments to bills
+    for alloc in processed_allocations:
+        bill_id = alloc['bill_id']
+        bill_date = alloc['bill_date']
+        amount_to_apply = Decimal(alloc['amount_applied'])
+
+        # Update bill
+        bill = get_bill(payment['organization_id'], bill_id, bill_date)
+        bill['totals']['paid_amount'] = float(Decimal(str(bill['totals']['paid_amount'])) + amount_to_apply)
+        bill['totals']['balance_due'] = float(Decimal(str(bill['totals']['balance_due'])) - amount_to_apply)
+
+        if bill['totals']['balance_due'] == 0:
+            bill['status'] = 'paid'
+        elif bill['totals']['paid_amount'] > 0:
+            bill['status'] = 'partial'
+
+        bill['payments'].append({
+            'payment_id': payment_id,
+            'payment_number': payment['payment_number'],
+            'payment_date': payment['payment_date'],
+            'applied_amount': float(amount_to_apply),
+            'applied_at': get_current_timestamp()
+        })
+
+        bill['metadata']['updated_at'] = get_current_timestamp()
+        bill['metadata']['version'] += 1
+
+        save_bill(bill)
+
+    # Post GL entry for allocation (DR AP, CR Unapplied Vendor Payments)
+    post_unapplied_allocation_to_gl(payment, total_to_apply, user_context)
+
+    # Update payment
+    new_unapplied = unapplied_available - total_to_apply
+    payment['unapplied_amount'] = str(new_unapplied.quantize(Decimal('0.01')))
+    payment['allocations'].extend(processed_allocations)
+    payment['metadata']['updated_at'] = get_current_timestamp()
+
+    save_payment(payment)
+
+    # Update vendor balance
+    update_vendor_balance(payment['organization_id'], payment['vendor']['vendor_code'], -total_to_apply)
+
+    print(f"Applied {total_to_apply} to bills, {new_unapplied} remaining unapplied")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Unapplied payment allocated successfully',
+            'payment_number': payment['payment_number'],
+            'amount_applied': str(total_to_apply.quantize(Decimal('0.01'))),
+            'unapplied_remaining': str(new_unapplied.quantize(Decimal('0.01'))),
+            'allocations': processed_allocations
+        }, default=str)
+    }
+
+
+def apply_prepayment_to_bill(data):
+    """
+    Apply prepayment to bill when goods/services received
+    """
+
+    payment_id = data.get('payment_id')
+    bill_id = data.get('bill_id')
+    bill_date = data.get('bill_date')
+    amount = Decimal(str(data.get('amount', 0)))
+
+    if not payment_id or not bill_id:
+        raise ValueError("payment_id and bill_id are required")
+
+    user_context = data.get('user_context', {})
+
+    # Get prepayment
+    payment = get_payment_document(payment_id)
+
+    if payment['payment_type'] != PAYMENT_TYPE_PREPAYMENT:
+        raise ValueError(f"Payment must be PREPAYMENT type. This is: {payment['payment_type']}")
+
+    unapplied_available = Decimal(payment['unapplied_amount'])
+    if amount > unapplied_available:
+        raise ValueError(f"Amount {amount} exceeds available prepayment {unapplied_available}")
+
+    # Get bill
+    bill = get_bill(payment['organization_id'], bill_id, bill_date)
+
+    # Post GL: DR Expense, CR Prepaid Expenses
+    post_prepayment_application_to_gl(payment, bill, amount, user_context)
+
+    # Update payment
+    new_unapplied = unapplied_available - amount
+    payment['unapplied_amount'] = str(new_unapplied.quantize(Decimal('0.01')))
+    payment['allocations'].append({
+        'bill_id': bill_id,
+        'bill_number': bill.get('bill_number'),
+        'amount_applied': str(amount.quantize(Decimal('0.01')))
+    })
+    payment['metadata']['updated_at'] = get_current_timestamp()
+
+    save_payment(payment)
+
+    # Update bill
+    bill['payments'].append({
+        'payment_id': payment_id,
+        'payment_number': payment['payment_number'],
+        'payment_type': 'PREPAYMENT_APPLICATION',
+        'applied_amount': float(amount),
+        'applied_at': get_current_timestamp()
+    })
+    bill['metadata']['updated_at'] = get_current_timestamp()
+
+    save_bill(bill)
+
+    print(f"Applied prepayment {amount} to bill {bill.get('bill_number')}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Prepayment applied to bill successfully',
+            'payment_number': payment['payment_number'],
+            'bill_number': bill.get('bill_number'),
+            'amount_applied': str(amount.quantize(Decimal('0.01'))),
+            'prepayment_remaining': str(new_unapplied.quantize(Decimal('0.01')))
+        }, default=str)
+    }
+
+
+def record_vendor_credit(data):
+    """
+    Record vendor credit memo
+
+    Scenario: Vendor issues credit for returned goods or pricing adjustment
+    """
+
+    organization_id = data.get('organization_id')
+    vendor_code = data.get('vendor_code')
+    credit_amount = Decimal(str(data.get('credit_amount', 0)))
+
+    if not organization_id or not vendor_code:
+        raise ValueError("organization_id and vendor_code are required")
+
+    if credit_amount <= 0:
+        raise ValueError("credit_amount must be greater than zero")
+
+    user_context = data.get('user_context', {})
+
+    # Get vendor
+    vendor = get_vendor(organization_id, vendor_code)
+    if not vendor:
+        raise ValueError(f"Vendor {vendor_code} not found")
+
+    credit_date = data.get('credit_date', get_current_date())
+    credit_reason = data.get('credit_reason', 'Vendor credit memo')
+    credit_to_account = data.get('credit_to_account', VENDOR_CREDITS_RECEIVABLE)
+
+    # Post GL: DR AP, CR Vendor Credits or Expense account
+    journal_entry_payload = {
+        'organization_id': organization_id,
+        'entry_date': credit_date,
+        'description': f"Vendor credit memo - {vendor['vendor_name']} - {credit_reason}",
+        'reference_number': data.get('reference_number', ''),
+        'lines': [
+            {
+                'account_code': ACCOUNTS_PAYABLE,
+                'debit': float(credit_amount),
+                'credit': 0.0,
+                'description': f"Vendor credit - {credit_reason}"
+            },
+            {
+                'account_code': credit_to_account,
+                'debit': 0.0,
+                'credit': float(credit_amount),
+                'description': f"Vendor credit from {vendor['vendor_name']}"
+            }
+        ],
+        'user_context': user_context
+    }
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+
+    if response_payload.get('statusCode') != 201:
+        error_body = json.loads(response_payload.get('body', '{}'))
+        raise Exception(f"Journal entry creation failed: {error_body.get('error', 'Unknown error')}")
+
+    body = json.loads(response_payload['body'])
+    journal_entry_id = body['journal_entry_id']
+
+    # Update vendor balance
+    update_vendor_balance(organization_id, vendor_code, -credit_amount)
+
+    print(f"Vendor credit recorded: {credit_amount} from {vendor['vendor_name']}")
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': 'Vendor credit recorded successfully',
+            'credit_amount': str(credit_amount.quantize(Decimal('0.01'))),
+            'vendor_code': vendor_code,
+            'vendor_name': vendor['vendor_name'],
+            'journal_entry_id': journal_entry_id
+        }, default=str)
+    }
+
+
+def record_vendor_refund(data):
+    """
+    Record refund received from vendor
+
+    Scenario: Vendor refunds our prepayment or overpayment
+    """
+
+    organization_id = data.get('organization_id')
+    vendor_code = data.get('vendor_code')
+    refund_amount = Decimal(str(data.get('refund_amount', 0)))
+
+    if not organization_id or not vendor_code:
+        raise ValueError("organization_id and vendor_code are required")
+
+    if refund_amount <= 0:
+        raise ValueError("refund_amount must be greater than zero")
+
+    user_context = data.get('user_context', {})
+
+    # Get vendor
+    vendor = get_vendor(organization_id, vendor_code)
+    if not vendor:
+        raise ValueError(f"Vendor {vendor_code} not found")
+
+    refund_date = data.get('refund_date', get_current_date())
+    refund_source = data.get('refund_source', 'PREPAYMENT')  # PREPAYMENT or VENDOR_CREDIT
+    deposit_to_account = data.get('deposit_to_account', CASH_IN_BANK)
+
+    # Determine debit account based on source
+    debit_account_map = {
+        'PREPAYMENT': PREPAID_EXPENSES,
+        'VENDOR_CREDIT': VENDOR_CREDITS_RECEIVABLE
+    }
+    debit_account = debit_account_map.get(refund_source, PREPAID_EXPENSES)
+
+    # Post GL: DR Cash, CR Prepaid Expenses or Vendor Credits
+    journal_entry_payload = {
+        'organization_id': organization_id,
+        'entry_date': refund_date,
+        'description': f"Vendor refund received - {vendor['vendor_name']}",
+        'reference_number': data.get('reference_number', ''),
+        'lines': [
+            {
+                'account_code': deposit_to_account,
+                'debit': float(refund_amount),
+                'credit': 0.0,
+                'description': f"Refund from {vendor['vendor_name']}"
+            },
+            {
+                'account_code': debit_account,
+                'debit': 0.0,
+                'credit': float(refund_amount),
+                'description': f"Refund of {refund_source}"
+            }
+        ],
+        'user_context': user_context
+    }
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+
+    if response_payload.get('statusCode') != 201:
+        error_body = json.loads(response_payload.get('body', '{}'))
+        raise Exception(f"Journal entry creation failed: {error_body.get('error', 'Unknown error')}")
+
+    body = json.loads(response_payload['body'])
+    journal_entry_id = body['journal_entry_id']
+
+    print(f"Vendor refund recorded: {refund_amount} from {vendor['vendor_name']}")
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': 'Vendor refund recorded successfully',
+            'refund_amount': str(refund_amount.quantize(Decimal('0.01'))),
+            'refund_source': refund_source,
+            'vendor_code': vendor_code,
+            'vendor_name': vendor['vendor_name'],
+            'journal_entry_id': journal_entry_id
+        }, default=str)
+    }
+
+
+def void_payment(data):
+    """
+    Void payment with GL reversal
+
+    Scenario: Check lost in mail, stop payment, etc.
+    """
+
+    payment_id = data.get('payment_id')
+    if not payment_id:
+        raise ValueError("payment_id is required")
+
+    reason = data.get('reason', 'No reason provided')
+    user_context = data.get('user_context', {})
+
+    # Get payment
+    payment = get_payment_document(payment_id)
+
+    if payment['status'] == STATUS_VOID:
+        raise ValueError(f"Payment {payment['payment_number']} is already voided")
+
+    if payment['status'] != STATUS_CLEARED:
+        raise ValueError(f"Can only void cleared payments. Current status: {payment['status']}")
+
+    print(f"Voiding payment: {payment['payment_number']}")
+
+    # Reverse bill payments if applicable
+    if payment.get('allocations'):
+        reverse_bill_payments(payment, user_context)
+
+    # Create reversing journal entry
+    if payment['gl_posting']['is_posted']:
+        reversing_je_id = create_reversing_journal_entry(payment, user_context)
+        payment['gl_posting']['reversed_by'] = reversing_je_id
+
+    # Update payment status
+    payment['status'] = STATUS_VOID
+    payment['metadata']['void_reason'] = reason
+    payment['metadata']['voided_by'] = user_context.get('username', 'system')
+    payment['metadata']['voided_at'] = get_current_timestamp()
+    payment['metadata']['updated_at'] = get_current_timestamp()
+
+    save_payment(payment)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': f'Payment {payment["payment_number"]} voided successfully',
+            'payment_id': payment_id,
+            'payment_number': payment['payment_number'],
+            'status': payment['status']
+        }, default=str)
+    }
+
+
+def get_payment(data):
+    """Retrieve payment details"""
+
+    payment_id = data.get('payment_id')
+    if not payment_id:
+        raise ValueError("payment_id is required")
+
+    payment = get_payment_document(payment_id)
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'payment': payment
+        }, default=str)
+    }
+
+
+def calculate_early_payment_discount(bill, payment_date):
+    """
+    Calculate early payment discount if applicable
+
+    Payment terms format: "2/10 net 30" = 2% discount if paid within 10 days
+    """
+
+    payment_terms = bill.get('payment_info', {}).get('payment_terms', 'Net30')
+
+    # Parse discount terms (e.g., "2/10 net 30")
+    if '/' not in str(payment_terms):
+        return Decimal('0')  # No discount available
+
+    try:
+        parts = str(payment_terms).split()
+        discount_part = parts[0]  # "2/10"
+        discount_pct, discount_days = discount_part.split('/')
+
+        discount_pct = Decimal(discount_pct) / Decimal('100')
+        discount_days = int(discount_days)
+
+        # Check if payment within discount period
+        from datetime import datetime
+        bill_date = datetime.strptime(bill['bill_date'], '%Y-%m-%d').date()
+        payment_dt = datetime.strptime(payment_date, '%Y-%m-%d').date()
+        days_diff = (payment_dt - bill_date).days
+
+        if days_diff <= discount_days:
+            # Calculate discount on amount due
+            balance_due = Decimal(str(bill['totals']['balance_due']))
+            discount_amount = balance_due * discount_pct
+            print(f"Early payment discount: {discount_pct*100}% on {balance_due} = {discount_amount}")
+            return discount_amount.quantize(Decimal('0.01'))
+        else:
+            print(f"Payment after discount period ({days_diff} days > {discount_days} days)")
+            return Decimal('0')
+
+    except Exception as e:
+        print(f"Error calculating discount: {e}")
+        return Decimal('0')
+
+
+def apply_payments_to_bills(payment, user_context):
+    """Apply payment allocations to bills"""
+
+    for allocation in payment['allocations']:
+        bill_id = allocation['bill_id']
+        bill_date = allocation['bill_date']
+        amount_applied = Decimal(allocation['applied_amount'])
+        discount_taken = Decimal(allocation.get('discount_taken', '0'))
+
+        print(f"Applying {amount_applied} (+ discount {discount_taken}) to bill {allocation['bill_number']}")
+
+        # Update bill
+        bill = get_bill(payment['organization_id'], bill_id, bill_date)
+
+        total_clearing = amount_applied + discount_taken
+        bill['totals']['paid_amount'] = float(Decimal(str(bill['totals']['paid_amount'])) + total_clearing)
+        bill['totals']['balance_due'] = float(Decimal(str(bill['totals']['balance_due'])) - total_clearing)
+
+        if bill['totals']['balance_due'] == 0:
+            bill['status'] = 'paid'
+        elif bill['totals']['paid_amount'] > 0:
+            bill['status'] = 'partial'
+
+        bill['payments'].append({
+            'payment_id': payment['payment_id'],
+            'payment_number': payment['payment_number'],
+            'payment_date': payment['payment_date'],
+            'applied_amount': float(amount_applied),
+            'discount_taken': float(discount_taken),
+            'total_cleared': float(total_clearing),
+            'applied_at': get_current_timestamp()
+        })
+
+        bill['metadata']['updated_at'] = get_current_timestamp()
+        bill['metadata']['version'] += 1
+
+        save_bill(bill)
+
+        print(f"Payment applied to bill {allocation['bill_number']}")
+
+
+def reverse_bill_payments(payment, user_context):
+    """Reverse payment applications when voiding"""
+
+    for allocation in payment['allocations']:
+        bill_id = allocation['bill_id']
+        bill_date = allocation['bill_date']
+        amount_applied = Decimal(allocation['applied_amount'])
+        discount_taken = Decimal(allocation.get('discount_taken', '0'))
+        total_clearing = amount_applied + discount_taken
+
+        print(f"Reversing {total_clearing} payment from bill {allocation['bill_number']}")
+
+        # Update bill
+        bill = get_bill(payment['organization_id'], bill_id, bill_date)
+
+        bill['totals']['paid_amount'] = float(Decimal(str(bill['totals']['paid_amount'])) - total_clearing)
+        bill['totals']['balance_due'] = float(Decimal(str(bill['totals']['balance_due'])) + total_clearing)
+
+        if bill['totals']['balance_due'] == bill['totals']['total_amount']:
+            bill['status'] = 'open'
+        elif bill['totals']['paid_amount'] > 0:
+            bill['status'] = 'partial'
+
+        bill['metadata']['updated_at'] = get_current_timestamp()
+        bill['metadata']['version'] += 1
+
+        save_bill(bill)
+
+        # Update vendor balance (add back to AP)
+        update_vendor_balance(payment['organization_id'], payment['vendor']['vendor_code'], total_clearing)
+
+
+def post_payment_to_gl(payment, user_context):
+    """
+    Post payment to GL with discount support
+
+    No Discount:
+    DR  Accounts Payable (2100)       $XXX
+    CR  Cash in Bank (1000)           $XXX
+
+    With Discount:
+    DR  Accounts Payable (2100)       $XXX
+    CR  Cash in Bank (1000)           $XXX
+    CR  Purchase Discount (4100)      $XX
+
+    With Vendor Credit (overpayment):
+    DR  Accounts Payable (2100)       $XXX
+    DR  Vendor Credits (1350)         $XX
+    CR  Cash in Bank (1000)           $XXX
+    """
+
+    payment_amount = Decimal(payment['payment_amount'])
+    applied_amount = Decimal(payment['applied_amount'])
+    discount_taken = Decimal(payment['discount_taken'])
+    vendor_credit = Decimal(payment['vendor_credit_amount'])
+
+    lines = []
+
+    # Debit AP for amount applied + discount
+    ap_debit = applied_amount + discount_taken
+    if ap_debit > 0:
+        lines.append({
+            'account_code': ACCOUNTS_PAYABLE,
+            'debit': float(ap_debit),
+            'credit': 0.0,
+            'description': f"Payment {payment['payment_number']} - {payment['vendor']['vendor_name']}"
+        })
+
+    # Debit vendor credits if overpayment
+    if vendor_credit > 0:
+        lines.append({
+            'account_code': VENDOR_CREDITS_RECEIVABLE,
+            'debit': float(vendor_credit),
+            'credit': 0.0,
+            'description': f"Vendor credit - Overpayment on {payment['payment_number']}"
+        })
+
+    # Credit cash
+    lines.append({
+        'account_code': payment['pay_from_account']['account_code'],
+        'debit': 0.0,
+        'credit': float(payment_amount),
+        'description': f"Payment to {payment['vendor']['vendor_name']}"
+    })
+
+    # Credit purchase discount if applicable
+    if discount_taken > 0:
+        lines.append({
+            'account_code': PURCHASE_DISCOUNTS_TAKEN,
+            'debit': 0.0,
+            'credit': float(discount_taken),
+            'description': f"Early payment discount - {payment['payment_number']}"
+        })
+
+    journal_entry_payload = {
+        'organization_id': payment['organization_id'],
+        'entry_date': payment['payment_date'],
+        'description': f"Vendor payment - {payment['payment_number']}",
+        'reference_number': payment['payment_number'],
+        'lines': lines,
+        'user_context': user_context
+    }
+
+    print(f"Posting payment to GL: DR AP {ap_debit}, Vendor Credit {vendor_credit}, CR Cash {payment_amount}, CR Discount {discount_taken}")
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+
+    if response_payload.get('statusCode') != 201:
+        error_body = json.loads(response_payload.get('body', '{}'))
+        raise Exception(f"Journal entry creation failed: {error_body.get('error', 'Unknown error')}")
+
+    body = json.loads(response_payload['body'])
+    return body['journal_entry_id']
+
+
+def post_prepayment_to_gl(payment, user_context):
+    """
+    Post prepayment to GL
+
+    DR  Prepaid Expenses (1300)       $XXX
+    CR  Cash in Bank (1000)           $XXX
+    """
+
+    payment_amount = Decimal(payment['payment_amount'])
+
+    journal_entry_payload = {
+        'organization_id': payment['organization_id'],
+        'entry_date': payment['payment_date'],
+        'description': f"Prepayment to vendor - {payment['payment_number']}",
+        'reference_number': payment['payment_number'],
+        'lines': [
+            {
+                'account_code': PREPAID_EXPENSES,
+                'debit': float(payment_amount),
+                'credit': 0.0,
+                'description': f"Prepayment to {payment['vendor']['vendor_name']}"
+            },
+            {
+                'account_code': payment['pay_from_account']['account_code'],
+                'debit': 0.0,
+                'credit': float(payment_amount),
+                'description': f"Prepayment - {payment['payment_number']}"
+            }
+        ],
+        'user_context': user_context
+    }
+
+    print(f"Posting prepayment to GL: DR Prepaid Expenses {payment_amount}, CR Cash {payment_amount}")
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+
+    if response_payload.get('statusCode') != 201:
+        error_body = json.loads(response_payload.get('body', '{}'))
+        raise Exception(f"Journal entry creation failed: {error_body.get('error', 'Unknown error')}")
+
+    body = json.loads(response_payload['body'])
+    return body['journal_entry_id']
+
+
+def post_unapplied_to_gl(payment, user_context):
+    """
+    Post unapplied payment to GL
+
+    DR  Unapplied Vendor Payments (1360)  $XXX
+    CR  Cash in Bank (1000)               $XXX
+    """
+
+    payment_amount = Decimal(payment['payment_amount'])
+
+    journal_entry_payload = {
+        'organization_id': payment['organization_id'],
+        'entry_date': payment['payment_date'],
+        'description': f"Unapplied payment - {payment['payment_number']}",
+        'reference_number': payment['payment_number'],
+        'lines': [
+            {
+                'account_code': UNAPPLIED_VENDOR_PAYMENTS,
+                'debit': float(payment_amount),
+                'credit': 0.0,
+                'description': f"Unapplied payment to {payment['vendor']['vendor_name']}"
+            },
+            {
+                'account_code': payment['pay_from_account']['account_code'],
+                'debit': 0.0,
+                'credit': float(payment_amount),
+                'description': f"Payment on account - {payment['payment_number']}"
+            }
+        ],
+        'user_context': user_context
+    }
+
+    print(f"Posting unapplied payment to GL: DR Unapplied {payment_amount}, CR Cash {payment_amount}")
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+
+    if response_payload.get('statusCode') != 201:
+        error_body = json.loads(response_payload.get('body', '{}'))
+        raise Exception(f"Journal entry creation failed: {error_body.get('error', 'Unknown error')}")
+
+    body = json.loads(response_payload['body'])
+    return body['journal_entry_id']
+
+
+def post_unapplied_allocation_to_gl(payment, amount, user_context):
+    """
+    Post unapplied allocation to GL
+
+    DR  Accounts Payable (2100)           $XXX
+    CR  Unapplied Vendor Payments (1360)  $XXX
+    """
+
+    journal_entry_payload = {
+        'organization_id': payment['organization_id'],
+        'entry_date': get_current_date(),
+        'description': f"Apply unapplied payment - {payment['payment_number']}",
+        'reference_number': payment['payment_number'],
+        'lines': [
+            {
+                'account_code': ACCOUNTS_PAYABLE,
+                'debit': float(amount),
+                'credit': 0.0,
+                'description': f"Apply unapplied to bills - {payment['vendor']['vendor_name']}"
+            },
+            {
+                'account_code': UNAPPLIED_VENDOR_PAYMENTS,
+                'debit': 0.0,
+                'credit': float(amount),
+                'description': f"Unapplied allocation - {payment['payment_number']}"
+            }
+        ],
+        'user_context': user_context
+    }
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+
+    if response_payload.get('statusCode') != 201:
+        error_body = json.loads(response_payload.get('body', '{}'))
+        raise Exception(f"Journal entry creation failed: {error_body.get('error', 'Unknown error')}")
+
+    body = json.loads(response_payload['body'])
+    return body['journal_entry_id']
+
+
+def post_prepayment_application_to_gl(payment, bill, amount, user_context):
+    """
+    Post prepayment application to GL
+
+    DR  Expense Account (6xxx)        $XXX
+    CR  Prepaid Expenses (1300)       $XXX
+    """
+
+    # Get expense account from first bill line
+    expense_account = bill['lines'][0].get('expense_account', {}).get('account_code', '6000')
+
+    journal_entry_payload = {
+        'organization_id': payment['organization_id'],
+        'entry_date': get_current_date(),
+        'description': f"Apply prepayment to bill - {bill.get('bill_number')}",
+        'reference_number': payment['payment_number'],
+        'lines': [
+            {
+                'account_code': expense_account,
+                'debit': float(amount),
+                'credit': 0.0,
+                'description': f"Apply prepayment - {bill.get('bill_number')}"
+            },
+            {
+                'account_code': PREPAID_EXPENSES,
+                'debit': 0.0,
+                'credit': float(amount),
+                'description': f"Prepayment applied - {payment['payment_number']}"
+            }
+        ],
+        'user_context': user_context
+    }
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+
+    if response_payload.get('statusCode') != 201:
+        error_body = json.loads(response_payload.get('body', '{}'))
+        raise Exception(f"Journal entry creation failed: {error_body.get('error', 'Unknown error')}")
+
+    body = json.loads(response_payload['body'])
+    return body['journal_entry_id']
+
+
+def create_reversing_journal_entry(payment, user_context):
+    """Create reversing journal entry when voiding payment"""
+
+    payment_type = payment.get('payment_type', PAYMENT_TYPE_PAYMENT)
+    payment_amount = Decimal(payment['payment_amount'])
+
+    if payment_type == PAYMENT_TYPE_PREPAYMENT:
+        # Reverse: DR Cash, CR Prepaid Expenses
+        lines = [
+            {
+                'account_code': payment['pay_from_account']['account_code'],
+                'debit': float(payment_amount),
+                'credit': 0.0,
+                'description': f"Void prepayment - {payment['payment_number']}"
+            },
+            {
+                'account_code': PREPAID_EXPENSES,
+                'debit': 0.0,
+                'credit': float(payment_amount),
+                'description': f"Prepayment reversal - Voided {payment['payment_number']}"
+            }
+        ]
+    elif payment_type == PAYMENT_TYPE_UNAPPLIED:
+        # Reverse: DR Cash, CR Unapplied
+        lines = [
+            {
+                'account_code': payment['pay_from_account']['account_code'],
+                'debit': float(payment_amount),
+                'credit': 0.0,
+                'description': f"Void unapplied payment - {payment['payment_number']}"
+            },
+            {
+                'account_code': UNAPPLIED_VENDOR_PAYMENTS,
+                'debit': 0.0,
+                'credit': float(payment_amount),
+                'description': f"Unapplied reversal - Voided {payment['payment_number']}"
+            }
+        ]
+    else:
+        # Reverse: DR Cash (+ discount if any), CR AP (+ vendor credit if any)
+        applied = Decimal(payment.get('applied_amount', '0'))
+        discount = Decimal(payment.get('discount_taken', '0'))
+        vendor_credit = Decimal(payment.get('vendor_credit_amount', '0'))
+
+        lines = []
+
+        # Debit cash
+        lines.append({
+            'account_code': payment['pay_from_account']['account_code'],
+            'debit': float(payment_amount),
+            'credit': 0.0,
+            'description': f"Cash reversal - Voided {payment['payment_number']}"
+        })
+
+        # Debit discount back if taken
+        if discount > 0:
+            lines.append({
+                'account_code': PURCHASE_DISCOUNTS_TAKEN,
+                'debit': float(discount),
+                'credit': 0.0,
+                'description': f"Discount reversal - Voided {payment['payment_number']}"
+            })
+
+        # Credit AP for applied + discount
+        ap_credit = applied + discount
+        if ap_credit > 0:
+            lines.append({
+                'account_code': ACCOUNTS_PAYABLE,
+                'debit': 0.0,
+                'credit': float(ap_credit),
+                'description': f"AP reinstatement - Voided {payment['payment_number']}"
+            })
+
+        # Credit vendor credits if any
+        if vendor_credit > 0:
+            lines.append({
+                'account_code': VENDOR_CREDITS_RECEIVABLE,
+                'debit': 0.0,
+                'credit': float(vendor_credit),
+                'description': f"Vendor credit reversal - Voided {payment['payment_number']}"
+            })
+
+    journal_entry_payload = {
+        'organization_id': payment['organization_id'],
+        'entry_date': get_current_date(),
+        'description': f"REVERSAL - {payment_type} payment {payment['payment_number']}",
+        'reference_number': f"REV-{payment['payment_number']}",
+        'lines': lines,
+        'user_context': user_context
+    }
+
+    response = lambda_client.invoke(
+        FunctionName='journal_entry_create',
+        InvocationType='RequestResponse',
+        Payload=json.dumps(journal_entry_payload)
+    )
+
+    response_payload = json.loads(response['Payload'].read().decode('utf-8'))
+    body = json.loads(response_payload['body'])
+
+    return body['journal_entry_id']
+
+
+# ========== UTILITY FUNCTIONS ==========
+
+def get_vendor(organization_id, vendor_code):
+    """Get vendor from S3"""
+    vendor_key = f"master-data/vendors/{organization_id}/{vendor_code}.json"
+    try:
+        response = s3_client.get_object(Bucket=BUCKET, Key=vendor_key)
+        return json.loads(response['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+
+def get_bill(organization_id, bill_id, bill_date):
+    """Get bill from S3"""
+    yyyy, mm, dd = bill_date.split('-')
+    bill_key = f"transactions/invoices/purchase/{organization_id}/{yyyy}/{mm}/{bill_id}.json"
+    try:
+        response = s3_client.get_object(Bucket=BUCKET, Key=bill_key)
+        return json.loads(response['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            raise ValueError(f"Bill {bill_id} not found")
+        raise
+
+
+def save_bill(bill):
+    """Save bill to S3"""
+    yyyy, mm, dd = bill['bill_date'].split('-')
+    bill_key = f"transactions/invoices/purchase/{bill['organization_id']}/{yyyy}/{mm}/{bill['bill_id']}.json"
+    s3_client.put_object(
+        Bucket=BUCKET,
+        Key=bill_key,
+        Body=json.dumps(bill, indent=2, default=str),
+        ContentType='application/json'
+    )
+    print(f"Bill saved to S3: {bill_key}")
+
+
+def get_payment_document(payment_id):
+    """Get payment document from S3"""
+    try:
+        paginator = s3_client.get_paginator('list_objects_v2')
+        prefix = 'transactions/payments/vendor/'
+
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if payment_id in obj['Key']:
+                    response = s3_client.get_object(Bucket=BUCKET, Key=obj['Key'])
+                    payment = json.loads(response['Body'].read().decode('utf-8'))
+                    if payment['payment_id'] == payment_id:
+                        return payment
+
+        raise ValueError(f"Payment {payment_id} not found")
+
+    except Exception as e:
+        raise ValueError(f"Error retrieving payment {payment_id}: {str(e)}")
+
+
+def save_payment(payment):
+    """Save payment to S3"""
+    payment_id = payment['payment_id']
+    organization_id = payment['organization_id']
+    payment_date = payment['payment_date']
+
+    yyyy, mm, dd = payment_date.split('-')[:3]
+
+    key = f"transactions/payments/vendor/{organization_id}/{yyyy}/{mm}/{payment_id}.json"
+
+    s3_client.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(payment, indent=2, default=str),
+        ContentType='application/json'
+    )
+
+    print(f"Payment saved to S3: {key}")
+
+
+def update_vendor_balance(organization_id, vendor_code, amount):
+    """Update vendor balance (positive = increase AP, negative = decrease AP)"""
+    vendor_key = f"master-data/vendors/{organization_id}/{vendor_code}.json"
+
+    try:
+        response = s3_client.get_object(Bucket=BUCKET, Key=vendor_key)
+        vendor = json.loads(response['Body'].read().decode('utf-8'))
+
+        vendor['balance']['total_outstanding'] = float(Decimal(str(vendor['balance']['total_outstanding'])) + Decimal(str(amount)))
+        vendor['balance']['last_updated'] = get_current_timestamp()
+        vendor['metadata']['updated_at'] = get_current_timestamp()
+        vendor['metadata']['version'] += 1
+
+        s3_client.put_object(
+            Bucket=BUCKET,
+            Key=vendor_key,
+            Body=json.dumps(vendor, indent=2, default=str),
+            ContentType='application/json'
+        )
+
+        print(f"Vendor balance updated: {vendor_code} by {amount}")
+
+    except Exception as e:
+        print(f"Error updating vendor balance: {e}")
+
+
+def generate_payment_number(organization_id, payment_date):
+    """Generate payment number: PMT-VEN-YYYY-XXXXXX"""
+    year = payment_date.split('-')[0]
+    random_part = secrets.token_hex(3).upper()
+    return f"PMT-VEN-{year}-{random_part}"
+
+
+def get_current_date():
+    """Get current date in YYYY-MM-DD format"""
+    from datetime import datetime
+    return datetime.utcnow().strftime('%Y-%m-%d')
+
+
+def get_current_timestamp():
+    """Get current timestamp in ISO 8601 format"""
+    from datetime import datetime
+    return datetime.utcnow().isoformat() + 'Z'

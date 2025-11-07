@@ -1,0 +1,29 @@
+{
+  "organization_id": "org-c3ba6548",
+  "entry_date": "2025-11-02",
+  "entry_type": "ADJUSTMENT",
+  "reference_type": "TESTING",
+  "reference_id": "test-stepfunctions-001",
+  "reference_number": "SF-TEST-001",
+  "description": "Step Functions GL Posting Test - Valid Accounts",
+  "lines": [
+    {
+      "line_number": 1,
+      "account_code": "1500",
+      "debit": 100.00,
+      "credit": 0.00,
+      "description": "Test debit entry"
+    },
+    {
+      "line_number": 2,
+      "account_code": "4000",
+      "debit": 0.00,
+      "credit": 100.00,
+      "description": "Test credit entry"
+    }
+  ],
+  "auto_post": true,
+  "user_context": {
+    "user_id": "stepfunctions-test"
+  }
+}

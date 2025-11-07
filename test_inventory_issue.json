@@ -1,0 +1,9 @@
+{
+  "data": {
+    "location_id": "loc-464f5f5c-337",
+    "product_id": "prd-073d4d435c65",
+    "quantity": 1.0,
+    "picking_strategy": "FIFO",
+    "reference_type": "MANUAL"
+  }
+}

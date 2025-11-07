@@ -1,0 +1,1 @@
+{"statusCode": 500, "body": "{\"error\": \"Internal server error\", \"message\": \"Error getting trial balance: float() argument must be a string or a real number, not 'dict'\"}"}

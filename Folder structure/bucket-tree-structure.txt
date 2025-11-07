@@ -1,0 +1,14 @@
+===========================================
+S3 BUCKET TREE STRUCTURE
+===========================================
+Bucket: erp-serv-acc-dev-europe-frankfurt
+
+├── audit-logs
+├── indexes
+├── industry-templates
+├── inventory
+├── master-data
+├── organization-config
+├── org-c3ba6548
+├── sequences
+├── system-config

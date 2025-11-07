@@ -1,0 +1,25 @@
+{
+  "organization_id": "org-c3ba6548",
+  "accounts": [
+    {
+      "account_code": "1200",
+      "account_name": "Accounts Receivable",
+      "account_type": "ASSET",
+      "account_subtype": "CURRENT_ASSET",
+      "is_active": true,
+      "allow_manual_entries": false,
+      "description": "Customer invoices outstanding",
+      "currency": "EUR"
+    },
+    {
+      "account_code": "4000",
+      "account_name": "Sales Revenue",
+      "account_type": "REVENUE",
+      "account_subtype": "OPERATING_REVENUE",
+      "is_active": true,
+      "allow_manual_entries": false,
+      "description": "Revenue from product sales",
+      "currency": "EUR"
+    }
+  ]
+}

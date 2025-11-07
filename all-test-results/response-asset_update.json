@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"error\": \"organization_id and asset_id are required\"}"}

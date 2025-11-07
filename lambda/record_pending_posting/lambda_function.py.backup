@@ -1,0 +1,104 @@
+"""
+Record Pending Posting Lambda Function
+Helper function for Step Functions to track pending GL postings
+"""
+
+import json
+from s3_paths import get_posting_queue_path
+import boto3
+import os
+import uuid
+from datetime import datetime
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- CLIENTS ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+# ---------- UTILS ----------
+def _iso():
+    return datetime.utcnow().isoformat() + 'Z'
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+
+def lambda_handler(event, context):
+    """
+    Record a pending posting
+
+    Input:
+    {
+        "organization_id": "ORG001",
+        "document_type": "SALES_INVOICE",
+        "document_id": "inv-12345",
+        "document_number": "INV-2025-001",
+        "journal_entry_payload": {...},
+        "workflow_execution_arn": "arn:aws:states:...",
+        "state_machine_arn": "arn:aws:states:..."
+    }
+    """
+
+    try:
+        org_id = event.get('organization_id')
+        doc_type = event.get('document_type')
+        doc_id = event.get('document_id')
+
+        if not all([org_id, doc_type, doc_id]):
+            return {
+                'statusCode': 400,
+                'error': 'Missing required fields: organization_id, document_type, document_id'
+            }
+
+        # Generate posting ID
+        posting_id = f"post-{str(uuid.uuid4())[:12]}"
+
+        # Create posting record
+        posting_record = {
+            'posting_id': posting_id,
+            'organization_id': org_id,
+            'document_type': doc_type,
+            'document_id': doc_id,
+            'document_number': event.get('document_number'),
+            'status': 'PENDING',
+            'created_at': _iso(),
+            'attempts': 0,
+            'last_attempt_at': None,
+            'workflow_execution_arn': event.get('workflow_execution_arn'),
+            'state_machine_arn': event.get('state_machine_arn'),
+            'workflow_input': event.get('workflow_input', {}),
+            'journal_entry_payload': event.get('journal_entry_payload', {}),
+            'error_details': None,
+            'retry_schedule': {
+                'max_retries': 5,
+                'backoff_multiplier': 2
+            },
+            'resolution': None,
+            'resolved_at': None,
+            'resolved_by': None
+        }
+
+        # Save to pending folder
+        key = f"posting-queue/pending/{org_id}/{doc_type}/{doc_id}.json"
+        _put_json(key, posting_record)
+
+        # Return the posting record with posting_id
+        return {
+            'statusCode': 200,
+            'posting_id': posting_id,
+            'posting_record': posting_record,
+            's3_key': key
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'error': str(e)
+        }

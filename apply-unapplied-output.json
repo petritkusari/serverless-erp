@@ -1,0 +1,1 @@
+{"statusCode": 200, "body": "{\"message\": \"Unapplied payment allocated successfully\", \"payment_number\": \"PMT-VEN-2025-017D83\", \"amount_applied\": \"1000.00\", \"unapplied_remaining\": \"2000.00\", \"allocations\": [{\"bill_id\": \"bill-9d273e1c-78a\", \"bill_number\": \"BILL-2025-535F26\", \"bill_date\": \"2025-10-25\", \"amount_applied\": \"1000.00\"}]}"}

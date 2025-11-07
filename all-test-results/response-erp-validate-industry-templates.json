@@ -1,0 +1,1 @@
+{"bucket": "erp-serv-acc-dev-europe-frankfurt", "ok": false, "checks": [{"name": "registry_exists", "key": "system-config/field-registry.json", "ok": false, "error": "An error occurred (NoSuchKey) when calling the GetObject operation: The specified key does not exist."}], "warnings": [], "timestamp": "2025-11-03T14:18:01.111211Z"}

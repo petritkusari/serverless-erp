@@ -1,0 +1,35 @@
+{
+  "organization_id": "org-c3ba6548",
+  "document_type": "PAYMENT_RECEIVE",
+  "document_id": "pmtr-test-001",
+  "document_number": "PMTR-2025-TEST-001",
+  "workflow_execution_arn": "test-execution-payment",
+  "state_machine_arn": "arn:aws:states:eu-central-1:838559287915:stateMachine:PaymentReceiveWorkflow",
+  "journal_entry_payload": {
+    "organization_id": "org-c3ba6548",
+    "entry_date": "2025-11-01",
+    "posting_date": "2025-11-01",
+    "period": "2025-11",
+    "source_type": "PAYMENT_RECEIVE",
+    "reference": "PMTR-2025-TEST-001",
+    "description": "Test customer payment receipt via Step Functions",
+    "currency": "EUR",
+    "lines": [
+      {
+        "line_number": 1,
+        "account_code": "1600",
+        "debit": 500.00,
+        "credit": 0.00,
+        "description": "Cash received from customer"
+      },
+      {
+        "line_number": 2,
+        "account_code": "1650",
+        "debit": 0.00,
+        "credit": 500.00,
+        "description": "Accounts receivable reduction"
+      }
+    ],
+    "user_id": "test-user"
+  }
+}

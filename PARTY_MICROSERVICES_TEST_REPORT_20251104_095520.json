@@ -1,0 +1,64 @@
+{
+  "timestamp": "2025-11-04T09:55:20.154680Z",
+  "total_tests": 7,
+  "passed": 0,
+  "failed": 3,
+  "skipped": 4,
+  "success_rate": "0.0%",
+  "test_results": [
+    {
+      "function": "party_statistics",
+      "success": false,
+      "status_code": 500,
+      "response": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'aws_xray_sdk'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "function": "party_list",
+      "success": false,
+      "status_code": 500,
+      "response": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'aws_xray_sdk'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "function": "party_get",
+      "success": null,
+      "skipped": true
+    },
+    {
+      "function": "party_get_by_code",
+      "success": null,
+      "skipped": true
+    },
+    {
+      "function": "party_search",
+      "success": false,
+      "status_code": 500,
+      "response": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'aws_xray_sdk'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "function": "party_update",
+      "success": null,
+      "skipped": true
+    },
+    {
+      "function": "party_delete",
+      "success": null,
+      "skipped": true,
+      "reason": "Preserving production data"
+    }
+  ]
+}

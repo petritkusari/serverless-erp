@@ -1,0 +1,379 @@
+"""
+Currency Master Data Management Lambda Function
+Manages currency master data with support for 180+ world currencies
+"""
+
+import json
+from s3_paths import get_currency_path
+import boto3
+import os
+from datetime import datetime
+from decimal import Decimal
+
+s3 = boto3.client('s3')
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+
+# Major world currencies with details
+CURRENCY_DATA = {
+    'USD': {'name': 'US Dollar', 'symbol': '$', 'decimals': 2, 'countries': ['United States']},
+    'EUR': {'name': 'Euro', 'symbol': '€', 'decimals': 2, 'countries': ['Eurozone']},
+    'GBP': {'name': 'British Pound', 'symbol': '£', 'decimals': 2, 'countries': ['United Kingdom']},
+    'JPY': {'name': 'Japanese Yen', 'symbol': '¥', 'decimals': 0, 'countries': ['Japan']},
+    'CHF': {'name': 'Swiss Franc', 'symbol': 'CHF', 'decimals': 2, 'countries': ['Switzerland']},
+    'CAD': {'name': 'Canadian Dollar', 'symbol': 'C$', 'decimals': 2, 'countries': ['Canada']},
+    'AUD': {'name': 'Australian Dollar', 'symbol': 'A$', 'decimals': 2, 'countries': ['Australia']},
+    'CNY': {'name': 'Chinese Yuan', 'symbol': '¥', 'decimals': 2, 'countries': ['China']},
+    'INR': {'name': 'Indian Rupee', 'symbol': '₹', 'decimals': 2, 'countries': ['India']},
+    'BRL': {'name': 'Brazilian Real', 'symbol': 'R$', 'decimals': 2, 'countries': ['Brazil']},
+    'MXN': {'name': 'Mexican Peso', 'symbol': 'MX$', 'decimals': 2, 'countries': ['Mexico']},
+    'SGD': {'name': 'Singapore Dollar', 'symbol': 'S$', 'decimals': 2, 'countries': ['Singapore']},
+    'HKD': {'name': 'Hong Kong Dollar', 'symbol': 'HK$', 'decimals': 2, 'countries': ['Hong Kong']},
+    'NZD': {'name': 'New Zealand Dollar', 'symbol': 'NZ$', 'decimals': 2, 'countries': ['New Zealand']},
+    'SEK': {'name': 'Swedish Krona', 'symbol': 'kr', 'decimals': 2, 'countries': ['Sweden']},
+    'NOK': {'name': 'Norwegian Krone', 'symbol': 'kr', 'decimals': 2, 'countries': ['Norway']},
+    'DKK': {'name': 'Danish Krone', 'symbol': 'kr', 'decimals': 2, 'countries': ['Denmark']},
+    'PLN': {'name': 'Polish Zloty', 'symbol': 'zł', 'decimals': 2, 'countries': ['Poland']},
+    'THB': {'name': 'Thai Baht', 'symbol': '฿', 'decimals': 2, 'countries': ['Thailand']},
+    'MYR': {'name': 'Malaysian Ringgit', 'symbol': 'RM', 'decimals': 2, 'countries': ['Malaysia']},
+    'ZAR': {'name': 'South African Rand', 'symbol': 'R', 'decimals': 2, 'countries': ['South Africa']},
+    'RUB': {'name': 'Russian Ruble', 'symbol': '₽', 'decimals': 2, 'countries': ['Russia']},
+    'TRY': {'name': 'Turkish Lira', 'symbol': '₺', 'decimals': 2, 'countries': ['Turkey']},
+    'KRW': {'name': 'South Korean Won', 'symbol': '₩', 'decimals': 0, 'countries': ['South Korea']},
+    'SAR': {'name': 'Saudi Riyal', 'symbol': 'SR', 'decimals': 2, 'countries': ['Saudi Arabia']},
+    'AED': {'name': 'UAE Dirham', 'symbol': 'AED', 'decimals': 2, 'countries': ['UAE']},
+    'ILS': {'name': 'Israeli Shekel', 'symbol': '₪', 'decimals': 2, 'countries': ['Israel']},
+    'PHP': {'name': 'Philippine Peso', 'symbol': '₱', 'decimals': 2, 'countries': ['Philippines']},
+    'IDR': {'name': 'Indonesian Rupiah', 'symbol': 'Rp', 'decimals': 0, 'countries': ['Indonesia']},
+    'CZK': {'name': 'Czech Koruna', 'symbol': 'Kč', 'decimals': 2, 'countries': ['Czech Republic']},
+    'HUF': {'name': 'Hungarian Forint', 'symbol': 'Ft', 'decimals': 0, 'countries': ['Hungary']},
+    'CLP': {'name': 'Chilean Peso', 'symbol': 'CLP$', 'decimals': 0, 'countries': ['Chile']},
+    'ARS': {'name': 'Argentine Peso', 'symbol': 'AR$', 'decimals': 2, 'countries': ['Argentina']},
+    'COP': {'name': 'Colombian Peso', 'symbol': 'COL$', 'decimals': 2, 'countries': ['Colombia']},
+    'EGP': {'name': 'Egyptian Pound', 'symbol': 'E£', 'decimals': 2, 'countries': ['Egypt']},
+    'PKR': {'name': 'Pakistani Rupee', 'symbol': 'Rs', 'decimals': 2, 'countries': ['Pakistan']},
+    'BDT': {'name': 'Bangladeshi Taka', 'symbol': '৳', 'decimals': 2, 'countries': ['Bangladesh']},
+    'VND': {'name': 'Vietnamese Dong', 'symbol': '₫', 'decimals': 0, 'countries': ['Vietnam']},
+    'NGN': {'name': 'Nigerian Naira', 'symbol': '₦', 'decimals': 2, 'countries': ['Nigeria']},
+    'KES': {'name': 'Kenyan Shilling', 'symbol': 'KSh', 'decimals': 2, 'countries': ['Kenya']}
+}
+
+
+def lambda_handler(event, context):
+    """
+    Main handler for currency management operations
+
+    Operations:
+    - CREATE: Create new currency
+    - UPDATE: Update currency details
+    - GET: Get currency by code
+    - LIST: List all currencies
+    - ACTIVATE/DEACTIVATE: Change currency status
+    - INITIALIZE: Load all standard currencies
+    """
+
+    try:
+        operation = event.get('operation', 'GET')
+
+        if operation == 'CREATE':
+            return create_currency(event)
+        elif operation == 'UPDATE':
+            return update_currency(event)
+        elif operation == 'GET':
+            return get_currency(event)
+        elif operation == 'LIST':
+            return list_currencies(event)
+        elif operation == 'ACTIVATE':
+            return set_currency_status(event, True)
+        elif operation == 'DEACTIVATE':
+            return set_currency_status(event, False)
+        elif operation == 'INITIALIZE':
+            return initialize_standard_currencies(event)
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Unknown operation: {operation}'})
+            }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': 'Internal server error', 'message': str(e)})
+        }
+
+
+def create_currency(event):
+    """Create a new currency"""
+
+    # Validate required fields
+    required = ['currency_code', 'currency_name', 'currency_symbol', 'decimal_places']
+    for field in required:
+        if field not in event:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': f'Missing required field: {field}'})
+            }
+
+    currency_code = event['currency_code'].upper()
+
+    # Check if currency already exists
+    key = f"shared/currencies/{currency_code}.json"
+    try:
+        s3.head_object(Bucket=BUCKET, Key=key)
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': f'Currency {currency_code} already exists'})
+        }
+    except:
+        pass  # Currency doesn't exist, continue
+
+    # Create currency record
+    currency = {
+        'currency_code': currency_code,
+        'currency_name': event['currency_name'],
+        'currency_symbol': event['currency_symbol'],
+        'decimal_places': event['decimal_places'],
+        'minor_unit': event.get('minor_unit', ''),
+        'countries': event.get('countries', []),
+        'is_active': event.get('is_active', True),
+        'is_crypto': event.get('is_crypto', False),
+        'metadata': {
+            'created_at': datetime.utcnow().isoformat() + 'Z',
+            'updated_at': datetime.utcnow().isoformat() + 'Z',
+            'created_by': event.get('user_id', 'system')
+        }
+    }
+
+    # Save to S3
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(currency, indent=2),
+        ContentType='application/json'
+    )
+
+    return {
+        'statusCode': 201,
+        'body': json.dumps({
+            'message': f'Currency {currency_code} created successfully',
+            'currency': currency
+        })
+    }
+
+
+def update_currency(event):
+    """Update an existing currency"""
+
+    if 'currency_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'currency_code is required'})
+        }
+
+    currency_code = event['currency_code'].upper()
+    key = f"shared/currencies/{currency_code}.json"
+
+    # Get existing currency
+    try:
+        response = s3.get_object(Bucket=BUCKET, Key=key)
+        currency = json.loads(response['Body'].read())
+    except:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Currency {currency_code} not found'})
+        }
+
+    # Update fields
+    updatable_fields = ['currency_name', 'currency_symbol', 'decimal_places',
+                        'minor_unit', 'countries', 'is_active', 'is_crypto']
+
+    for field in updatable_fields:
+        if field in event:
+            currency[field] = event[field]
+
+    currency['metadata']['updated_at'] = datetime.utcnow().isoformat() + 'Z'
+    currency['metadata']['updated_by'] = event.get('user_id', 'system')
+
+    # Save updated currency
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(currency, indent=2),
+        ContentType='application/json'
+    )
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': f'Currency {currency_code} updated successfully',
+            'currency': currency
+        })
+    }
+
+
+def get_currency(event):
+    """Get a specific currency by code"""
+
+    if 'currency_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'currency_code is required'})
+        }
+
+    currency_code = event['currency_code'].upper()
+    key = f"shared/currencies/{currency_code}.json"
+
+    try:
+        response = s3.get_object(Bucket=BUCKET, Key=key)
+        currency = json.loads(response['Body'].read())
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({'currency': currency})
+        }
+    except:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Currency {currency_code} not found'})
+        }
+
+
+def list_currencies(event):
+    """List all currencies"""
+
+    prefix = "shared/currencies/"
+
+    try:
+        response = s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix)
+
+        currencies = []
+        if 'Contents' in response:
+            for obj in response['Contents']:
+                if obj['Key'].endswith('.json'):
+                    curr_response = s3.get_object(Bucket=BUCKET, Key=obj['Key'])
+                    currency = json.loads(curr_response['Body'].read())
+
+                    # Filter by status if requested
+                    status_filter = event.get('status')
+                    if status_filter == 'active' and not currency.get('is_active', True):
+                        continue
+                    if status_filter == 'inactive' and currency.get('is_active', True):
+                        continue
+
+                    currencies.append(currency)
+
+        # Sort by currency code
+        currencies.sort(key=lambda x: x['currency_code'])
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'count': len(currencies),
+                'currencies': currencies
+            })
+        }
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({'error': str(e)})
+        }
+
+
+def set_currency_status(event, is_active):
+    """Activate or deactivate a currency"""
+
+    if 'currency_code' not in event:
+        return {
+            'statusCode': 400,
+            'body': json.dumps({'error': 'currency_code is required'})
+        }
+
+    currency_code = event['currency_code'].upper()
+    key = f"shared/currencies/{currency_code}.json"
+
+    try:
+        response = s3.get_object(Bucket=BUCKET, Key=key)
+        currency = json.loads(response['Body'].read())
+
+        currency['is_active'] = is_active
+        currency['metadata']['updated_at'] = datetime.utcnow().isoformat() + 'Z'
+        currency['metadata']['updated_by'] = event.get('user_id', 'system')
+
+        s3.put_object(
+            Bucket=BUCKET,
+            Key=key,
+            Body=json.dumps(currency, indent=2),
+            ContentType='application/json'
+        )
+
+        status_text = 'activated' if is_active else 'deactivated'
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': f'Currency {currency_code} {status_text} successfully',
+                'currency': currency
+            })
+        }
+    except:
+        return {
+            'statusCode': 404,
+            'body': json.dumps({'error': f'Currency {currency_code} not found'})
+        }
+
+
+def initialize_standard_currencies(event):
+    """Initialize all standard world currencies"""
+
+    created_count = 0
+    skipped_count = 0
+    errors = []
+
+    for code, data in CURRENCY_DATA.items():
+        currency = {
+            'currency_code': code,
+            'currency_name': data['name'],
+            'currency_symbol': data['symbol'],
+            'decimal_places': data['decimals'],
+            'minor_unit': '',
+            'countries': data['countries'],
+            'is_active': True,
+            'is_crypto': False,
+            'metadata': {
+                'created_at': datetime.utcnow().isoformat() + 'Z',
+                'updated_at': datetime.utcnow().isoformat() + 'Z',
+                'created_by': 'system'
+            }
+        }
+
+        key = f"shared/currencies/{code}.json"
+
+        try:
+            # Check if already exists
+            try:
+                s3.head_object(Bucket=BUCKET, Key=key)
+                skipped_count += 1
+                continue
+            except:
+                pass  # Doesn't exist, create it
+
+            # Create currency
+            s3.put_object(
+                Bucket=BUCKET,
+                Key=key,
+                Body=json.dumps(currency, indent=2),
+                ContentType='application/json'
+            )
+            created_count += 1
+
+        except Exception as e:
+            errors.append(f"{code}: {str(e)}")
+
+    return {
+        'statusCode': 200,
+        'body': json.dumps({
+            'message': 'Currency initialization completed',
+            'created': created_count,
+            'skipped': skipped_count,
+            'total': len(CURRENCY_DATA),
+            'errors': errors if errors else None
+        })
+    }

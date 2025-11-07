@@ -1,0 +1,74 @@
+{
+  "Comment": "Simple orchestrator for monthly depreciation batch - demonstrates Step Functions integration pattern",
+  "StartAt": "RunDepreciationBatch",
+  "States": {
+    "RunDepreciationBatch": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-central-1:838559287915:function:depreciation_run",
+      "Comment": "Execute monthly depreciation batch process",
+      "TimeoutSeconds": 900,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 2,
+          "BackoffRate": 1.5
+        },
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 30,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error_info",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "ResultPath": "$.depreciation_result",
+      "Next": "CheckResults"
+    },
+    "CheckResults": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.depreciation_result.statusCode",
+          "NumericEquals": 200,
+          "Next": "Success"
+        }
+      ],
+      "Default": "NotifyFailure"
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:eu-central-1:838559287915:posting-failed-critical",
+        "Subject": "Depreciation Batch Failed",
+        "Message": {
+          "default.$": "States.Format('Depreciation batch failed. Error: {}', $.error_info.Error)"
+        }
+      },
+      "ResultPath": "$.notification_result",
+      "Next": "Failed"
+    },
+    "Failed": {
+      "Type": "Fail",
+      "Error": "DepreciationBatchFailed",
+      "Cause": "Monthly depreciation batch process failed after retries"
+    },
+    "Success": {
+      "Type": "Succeed",
+      "Comment": "Depreciation batch completed successfully"
+    }
+  }
+}

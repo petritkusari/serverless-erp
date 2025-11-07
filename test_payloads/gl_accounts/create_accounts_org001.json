@@ -1,0 +1,10 @@
+{
+  "organization_id": "ORG001",
+  "account_code": "1600",
+  "account_name": "Fixed Assets - Computer Equipment",
+  "account_type": "Asset",
+  "normal_balance": "Debit",
+  "is_active": true,
+  "description": "Computer equipment and hardware",
+  "currency_code": "EUR"
+}

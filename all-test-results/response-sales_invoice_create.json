@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"error\": \"Invalid operation\", \"valid_operations\": [\"CREATE\", \"POST\", \"GET\", \"APPLY_PAYMENT\", \"REVERSE_PAYMENT\", \"CANCEL\", \"VOID\"]}"}

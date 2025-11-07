@@ -1,0 +1,393 @@
+import json, os, datetime, boto3
+from s3_paths import get_account_path, get_bill_path, get_invoice_path
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("BUCKET_NAME", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+BASE_CURRENCY = os.environ.get("BASE_CURRENCY", "EUR")
+EXCHANGE_RATE_LAMBDA = os.environ.get("EXCHANGE_RATE_LAMBDA", "exchange_rate_manage")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- LAMBDA CLIENT ----------
+lambda_client = boto3.client("lambda", region_name=REGION)
+
+# ---------- UTILS ----------
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def get_exchange_rate(from_currency, to_currency, rate_date):
+    """Get exchange rate"""
+    if from_currency == to_currency:
+        return 1.0
+
+    try:
+        payload = {
+            "operation": "GET_RATE",
+            "from_currency": from_currency,
+            "to_currency": to_currency,
+            "rate_date": rate_date
+        }
+
+        response = lambda_client.invoke(
+            FunctionName=EXCHANGE_RATE_LAMBDA,
+            InvocationType="RequestResponse",
+            Payload=json.dumps(payload)
+        )
+
+        result = json.loads(response["Payload"].read().decode("utf-8"))
+
+        if result.get("statusCode") != 200:
+            # Return 1.0 if rate not found
+            return 1.0
+
+        body = json.loads(result["body"])
+        return body["exchange_rate"]
+
+    except:
+        return 1.0
+
+def get_trial_balance(org_id, as_of_date):
+    """Get trial balance from GL accounts"""
+    accounts = []
+
+    try:
+        # List all GL accounts
+        prefix = f"master-data/accounts/{org_id}/"
+        paginator = s3.get_paginator('list_objects_v2')
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+
+        for page in pages:
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if obj['Key'].endswith('.json'):
+                    account = _get_json(obj['Key'])
+                    if account and account.get('is_active', True):
+                        # Handle various balance formats
+                        balance_value = account.get('balance', 0.0)
+                        if isinstance(balance_value, dict):
+                            # If balance is a dict, extract the amount
+                            balance = float(balance_value.get('amount', 0.0))
+                        elif isinstance(balance_value, (int, float)):
+                            balance = float(balance_value)
+                        else:
+                            # Try to convert to float, default to 0.0 if fails
+                            try:
+                                balance = float(balance_value)
+                            except (ValueError, TypeError):
+                                balance = 0.0
+
+                        accounts.append({
+                            'account_code': account['account_code'],
+                            'account_name': account['account_name'],
+                            'account_type': account['account_type'],
+                            'normal_balance': account['normal_balance'],
+                            'balance': balance,
+                            'currency_code': account.get('currency_code', BASE_CURRENCY)
+                        })
+
+    except Exception as e:
+        raise Exception(f"Error getting trial balance: {str(e)}")
+
+    return accounts
+
+def convert_trial_balance(accounts, target_currency, as_of_date):
+    """Convert trial balance to target currency"""
+    converted_accounts = []
+
+    for account in accounts:
+        source_currency = account['currency_code']
+        source_balance = account['balance']
+
+        # Get exchange rate
+        if source_currency != target_currency:
+            rate = get_exchange_rate(source_currency, target_currency, as_of_date)
+            converted_balance = round(source_balance * rate, 2)
+        else:
+            rate = 1.0
+            converted_balance = source_balance
+
+        converted_accounts.append({
+            **account,
+            'source_currency': source_currency,
+            'source_balance': source_balance,
+            'target_currency': target_currency,
+            'exchange_rate': rate,
+            'converted_balance': converted_balance
+        })
+
+    return converted_accounts
+
+def generate_balance_sheet(converted_accounts, target_currency, as_of_date):
+    """Generate balance sheet in target currency"""
+
+    # Categorize accounts
+    assets = [a for a in converted_accounts if a['account_type'] == 'Asset']
+    liabilities = [a for a in converted_accounts if a['account_type'] == 'Liability']
+    equity = [a for a in converted_accounts if a['account_type'] == 'Equity']
+
+    # Calculate totals
+    total_assets = sum(a['converted_balance'] for a in assets)
+    total_liabilities = sum(a['converted_balance'] for a in liabilities)
+    total_equity = sum(a['converted_balance'] for a in equity)
+
+    return {
+        'report_type': 'Balance Sheet',
+        'report_currency': target_currency,
+        'as_of_date': as_of_date,
+        'assets': {
+            'accounts': sorted(assets, key=lambda x: x['account_code']),
+            'total': round(total_assets, 2)
+        },
+        'liabilities': {
+            'accounts': sorted(liabilities, key=lambda x: x['account_code']),
+            'total': round(total_liabilities, 2)
+        },
+        'equity': {
+            'accounts': sorted(equity, key=lambda x: x['account_code']),
+            'total': round(total_equity, 2)
+        },
+        'totals': {
+            'total_assets': round(total_assets, 2),
+            'total_liabilities_and_equity': round(total_liabilities + total_equity, 2),
+            'balance': round(total_assets - (total_liabilities + total_equity), 2)
+        }
+    }
+
+def generate_income_statement(converted_accounts, target_currency, from_date, to_date):
+    """Generate income statement in target currency"""
+
+    # Categorize accounts
+    revenue = [a for a in converted_accounts if a['account_type'] == 'Revenue']
+    expenses = [a for a in converted_accounts if a['account_type'] == 'Expense']
+
+    # Calculate totals
+    total_revenue = sum(a['converted_balance'] for a in revenue)
+    total_expenses = sum(a['converted_balance'] for a in expenses)
+    net_income = total_revenue - total_expenses
+
+    return {
+        'report_type': 'Income Statement',
+        'report_currency': target_currency,
+        'from_date': from_date,
+        'to_date': to_date,
+        'revenue': {
+            'accounts': sorted(revenue, key=lambda x: x['account_code']),
+            'total': round(total_revenue, 2)
+        },
+        'expenses': {
+            'accounts': sorted(expenses, key=lambda x: x['account_code']),
+            'total': round(total_expenses, 2)
+        },
+        'net_income': round(net_income, 2)
+    }
+
+def generate_fx_exposure_report(org_id, as_of_date):
+    """Generate FX exposure report showing open foreign currency positions"""
+
+    exposures = {}
+
+    # Find open AR invoices
+    ar_prefix = f"transactions/invoices/sales/{org_id}/"
+    try:
+        paginator = s3.get_paginator('list_objects_v2')
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=ar_prefix)
+
+        for page in pages:
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if obj['Key'].endswith('.json'):
+                    invoice = _get_json(obj['Key'])
+                    if invoice and invoice.get('status') in ['open', 'partial']:
+                        currency_info = invoice.get('currency_info', {})
+                        if currency_info:
+                            currency = currency_info['transaction_currency']
+                            balance = invoice['totals']['transaction_currency']['balance_due']
+
+                            if currency not in exposures:
+                                exposures[currency] = {
+                                    'currency': currency,
+                                    'ar_balance': 0.0,
+                                    'ap_balance': 0.0,
+                                    'net_exposure': 0.0,
+                                    'ar_documents': 0,
+                                    'ap_documents': 0
+                                }
+
+                            exposures[currency]['ar_balance'] += balance
+                            exposures[currency]['ar_documents'] += 1
+    except:
+        pass
+
+    # Find open AP bills
+    ap_prefix = f"transactions/bills/purchase/{org_id}/"
+    try:
+        paginator = s3.get_paginator('list_objects_v2')
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=ap_prefix)
+
+        for page in pages:
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if obj['Key'].endswith('.json'):
+                    bill = _get_json(obj['Key'])
+                    if bill and bill.get('status') in ['open', 'partial']:
+                        currency_info = bill.get('currency_info', {})
+                        if currency_info:
+                            currency = currency_info['transaction_currency']
+                            balance = bill['totals']['transaction_currency']['balance_due']
+
+                            if currency not in exposures:
+                                exposures[currency] = {
+                                    'currency': currency,
+                                    'ar_balance': 0.0,
+                                    'ap_balance': 0.0,
+                                    'net_exposure': 0.0,
+                                    'ar_documents': 0,
+                                    'ap_documents': 0
+                                }
+
+                            exposures[currency]['ap_balance'] += balance
+                            exposures[currency]['ap_documents'] += 1
+    except:
+        pass
+
+    # Calculate net exposure and convert to base currency
+    for currency, data in exposures.items():
+        data['net_exposure'] = data['ar_balance'] - data['ap_balance']
+
+        # Convert to base currency for comparison
+        if currency != BASE_CURRENCY:
+            rate = get_exchange_rate(currency, BASE_CURRENCY, as_of_date)
+            data['base_currency_equivalent'] = {
+                'ar_balance': round(data['ar_balance'] * rate, 2),
+                'ap_balance': round(data['ap_balance'] * rate, 2),
+                'net_exposure': round(data['net_exposure'] * rate, 2),
+                'exchange_rate': rate,
+                'base_currency': BASE_CURRENCY
+            }
+
+    return {
+        'report_type': 'FX Exposure Report',
+        'as_of_date': as_of_date,
+        'base_currency': BASE_CURRENCY,
+        'exposures': list(exposures.values())
+    }
+
+def lambda_handler(event, context):
+    """
+    Generate multi-currency financial reports
+
+    Supported operations:
+    - BALANCE_SHEET: Balance sheet in any currency
+    - INCOME_STATEMENT: P&L in any currency
+    - FX_EXPOSURE: Currency exposure report
+    - TRIAL_BALANCE: Trial balance in any currency
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        required = ["organization_id", "operation"]
+        missing = [f for f in required if f not in payload]
+        if missing:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": f"Missing required fields: {', '.join(missing)}"})
+            }
+
+        org_id = payload["organization_id"]
+        operation = payload["operation"]
+        target_currency = payload.get("currency", BASE_CURRENCY)
+        as_of_date = payload.get("as_of_date", datetime.date.today().isoformat())
+
+        if operation == "FX_EXPOSURE":
+            # FX Exposure Report
+            report = generate_fx_exposure_report(org_id, as_of_date)
+
+            return {
+                "statusCode": 200,
+                "body": json.dumps(report, default=str)
+            }
+
+        # For other reports, get trial balance
+        accounts = get_trial_balance(org_id, as_of_date)
+
+        # Convert to target currency
+        converted_accounts = convert_trial_balance(accounts, target_currency, as_of_date)
+
+        if operation == "TRIAL_BALANCE":
+            return {
+                "statusCode": 200,
+                "body": json.dumps({
+                    'report_type': 'Trial Balance',
+                    'organization_id': org_id,
+                    'as_of_date': as_of_date,
+                    'report_currency': target_currency,
+                    'accounts': converted_accounts,
+                    'total_debits': round(sum(a['converted_balance'] for a in converted_accounts if a['normal_balance'] == 'Debit'), 2),
+                    'total_credits': round(sum(a['converted_balance'] for a in converted_accounts if a['normal_balance'] == 'Credit'), 2)
+                }, default=str)
+            }
+
+        elif operation == "BALANCE_SHEET":
+            report = generate_balance_sheet(converted_accounts, target_currency, as_of_date)
+
+            return {
+                "statusCode": 200,
+                "body": json.dumps(report, default=str)
+            }
+
+        elif operation == "INCOME_STATEMENT":
+            from_date = payload.get("from_date", f"{as_of_date[:4]}-01-01")
+            to_date = as_of_date
+
+            report = generate_income_statement(converted_accounts, target_currency, from_date, to_date)
+
+            return {
+                "statusCode": 200,
+                "body": json.dumps(report, default=str)
+            }
+
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": f"Unknown operation: {operation}"})
+            }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

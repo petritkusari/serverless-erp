@@ -1,0 +1,90 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/Lambda", "Invocations", { "stat": "Sum", "label": "Total Invocations", "color": "#2ca02c" } ],
+          [ ".", "Errors", { "stat": "Sum", "label": "Errors", "color": "#d62728", "yAxis": "right" } ],
+          [ ".", "Throttles", { "stat": "Sum", "label": "Throttles", "color": "#ff7f0e", "yAxis": "right" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "warehouse-manage - Invocations & Errors",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Count",
+            "showUnits": false
+          },
+          "right": {
+            "label": "Errors/Throttles",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "FunctionName": "warehouse-manage"
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [ "AWS/Lambda", "Duration", { "stat": "Average", "label": "Avg Duration", "color": "#1f77b4" } ],
+          [ "...", { "stat": "p99", "label": "p99 Duration", "color": "#ff7f0e" } ],
+          [ "...", { "stat": "Maximum", "label": "Max Duration", "color": "#d62728" } ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "eu-central-1",
+        "title": "warehouse-manage - Duration (ms)",
+        "period": 300,
+        "yAxis": {
+          "left": {
+            "label": "Milliseconds",
+            "showUnits": false
+          }
+        },
+        "dimensions": {
+          "FunctionName": "warehouse-manage"
+        }
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 0
+    },
+    {
+      "type": "log",
+      "properties": {
+        "query": "SOURCE '/aws/lambda/warehouse-manage'\n| fields @timestamp, operation, duration_ms, success\n| filter event_type = 'operation_end'\n| stats count() by operation, success\n| sort count desc",
+        "region": "eu-central-1",
+        "title": "warehouse-manage - Operations Summary",
+        "stacked": false
+      },
+      "width": 12,
+      "height": 6,
+      "x": 0,
+      "y": 6
+    },
+    {
+      "type": "log",
+      "properties": {
+        "query": "SOURCE '/aws/lambda/warehouse-manage'\n| fields @timestamp, @message\n| filter @message like /ERROR/\n| sort @timestamp desc\n| limit 20",
+        "region": "eu-central-1",
+        "title": "warehouse-manage - Recent Errors",
+        "stacked": false
+      },
+      "width": 12,
+      "height": 6,
+      "x": 12,
+      "y": 6
+    }
+  ]
+}

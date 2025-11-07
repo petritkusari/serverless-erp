@@ -1,0 +1,321 @@
+"""
+purchase_order_create - Pure S3 Serverless ERP
+Purchase Order Creation Lambda Function
+
+Creates purchase orders for inventory procurement.
+POs track vendor commitments but don't create GL entries (commitments only).
+
+Author: Claude Code
+Version: 1.0
+Date: 2025-10-28
+"""
+
+import json
+import boto3
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+# Initialize AWS clients
+s3 = boto3.client('s3')
+lambda_client = boto3.client('lambda')
+
+# Configuration
+BUCKET_NAME = 'erp-serv-acc-dev-europe-frankfurt'
+AWS_REGION = 'eu-central-1'
+
+# ==================== HELPER FUNCTIONS ====================
+
+def decimal_default(obj):
+    """JSON serializer for Decimal objects"""
+    if isinstance(obj, Decimal):
+        return float(obj)
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+def get_current_timestamp():
+    """Get current UTC timestamp"""
+    return datetime.now(timezone.utc).isoformat()
+
+def generate_id(prefix="po"):
+    """Generate unique ID with 12-char suffix"""
+    return f"{prefix}-{uuid.uuid4().hex[:12]}"
+
+def generate_po_number():
+    """Generate PO number: PO-YYYY-XXXXXX"""
+    timestamp = datetime.now(timezone.utc)
+    random_suffix = uuid.uuid4().hex[:6].upper()
+    return f"PO-{timestamp.year}-{random_suffix}"
+
+def _get_json_from_s3(key):
+    """Read JSON from S3"""
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=key)
+        content = response['Body'].read().decode('utf-8')
+        return json.loads(content)
+    except s3.exceptions.NoSuchKey:
+        return None
+    except Exception as e:
+        raise Exception(f"Failed to read {key}: {str(e)}")
+
+def _put_json_to_s3(key, data):
+    """Write JSON to S3"""
+    try:
+        s3.put_object(
+            Bucket=BUCKET_NAME,
+            Key=key,
+            Body=json.dumps(data, default=decimal_default, indent=2),
+            ContentType='application/json'
+        )
+    except Exception as e:
+        raise Exception(f"Failed to write {key}: {str(e)}")
+
+def success_response(status_code, data):
+    """Return success response"""
+    return {
+        'statusCode': status_code,
+        'body': json.dumps(data, default=decimal_default)
+    }
+
+def error_response(status_code, message):
+    """Return error response"""
+    return {
+        'statusCode': status_code,
+        'body': json.dumps({'error': message})
+    }
+
+# ==================== VALIDATION FUNCTIONS ====================
+
+def validate_vendor(organization_id, vendor_code):
+    """Validate vendor exists and is active"""
+    vendor_key = f"master-data/vendors/{organization_id}/{vendor_code}.json"
+    vendor = _get_json_from_s3(vendor_key)
+
+    if not vendor:
+        raise ValueError(f"Vendor {vendor_code} not found")
+
+    if vendor.get("status") != "active":
+        raise ValueError(f"Vendor {vendor_code} is not active")
+
+    return vendor
+
+def validate_product(organization_id, product_id):
+    """Validate product exists"""
+    # Search in products directory
+    prefix = f"master-data/products/{organization_id}/"
+
+    try:
+        response = s3.list_objects_v2(
+            Bucket=BUCKET_NAME,
+            Prefix=prefix
+        )
+
+        if 'Contents' in response:
+            for obj in response['Contents']:
+                if product_id in obj['Key']:
+                    product = _get_json_from_s3(obj['Key'])
+                    if product and product.get('product_id') == product_id:
+                        return product
+
+        raise ValueError(f"Product {product_id} not found")
+
+    except Exception as e:
+        raise ValueError(f"Error validating product {product_id}: {str(e)}")
+
+# ==================== MAIN HANDLER ====================
+
+def lambda_handler(event, context):
+    """
+    Main Lambda handler for purchase order creation
+
+    Required fields:
+    - organization_id
+    - vendor_code
+    - po_date
+    - delivery_date (optional)
+    - lines: [
+        {
+          "product_id": "prd-xxx",
+          "quantity_ordered": 100,
+          "unit_price": 10.00,
+          "inventory_account_code": "1300" (optional, defaults to 1310)
+        }
+      ]
+
+    Optional fields:
+    - notes
+    - shipping_address
+    - payment_terms
+    """
+
+    print("==========================================================")
+    print("PURCHASE ORDER CREATE - Lambda Invoked")
+    print(f"Event: {json.dumps(event, indent=2, default=str)}")
+    print("==========================================================")
+
+    try:
+        # Extract and validate required fields
+        organization_id = event.get('organization_id')
+        vendor_code = event.get('vendor_code')
+        po_date = event.get('po_date')
+        lines = event.get('lines', [])
+
+        if not organization_id:
+            return error_response(400, "organization_id is required")
+
+        if not vendor_code:
+            return error_response(400, "vendor_code is required")
+
+        if not po_date:
+            return error_response(400, "po_date is required")
+
+        if not lines or len(lines) == 0:
+            return error_response(400, "At least one line item is required")
+
+        # Validate vendor
+        vendor = validate_vendor(organization_id, vendor_code)
+
+        # Generate IDs
+        po_id = generate_id("po")
+        po_number = generate_po_number()
+        timestamp = get_current_timestamp()
+
+        # Extract date parts for S3 path
+        po_date_obj = datetime.fromisoformat(po_date.replace('Z', '+00:00'))
+        year = po_date_obj.strftime('%Y')
+        month = po_date_obj.strftime('%m')
+
+        # Process and validate lines
+        processed_lines = []
+        subtotal = Decimal('0.00')
+
+        for idx, line in enumerate(lines, start=1):
+            product_id = line.get('product_id')
+            quantity = Decimal(str(line.get('quantity_ordered', 0)))
+            unit_price = Decimal(str(line.get('unit_price', 0)))
+
+            if not product_id:
+                return error_response(400, f"Line {idx}: product_id is required")
+
+            if quantity <= 0:
+                return error_response(400, f"Line {idx}: quantity must be greater than 0")
+
+            if unit_price < 0:
+                return error_response(400, f"Line {idx}: unit_price cannot be negative")
+
+            # Validate product exists
+            product = validate_product(organization_id, product_id)
+
+            # Calculate line total
+            line_total = quantity * unit_price
+            subtotal += line_total
+
+            # Build line item
+            processed_line = {
+                "line_number": idx,
+                "product_id": product_id,
+                "sku": product.get('sku', ''),
+                "product_name": product.get('title', ''),
+                "description": line.get('description', product.get('title', '')),
+                "quantity_ordered": float(quantity),
+                "quantity_received": 0.0,
+                "quantity_remaining": float(quantity),
+                "unit_price": float(unit_price),
+                "line_total": float(line_total),
+                "inventory_account_code": line.get('inventory_account_code', '1310'),
+                "notes": line.get('notes', '')
+            }
+
+            processed_lines.append(processed_line)
+
+        # Calculate totals
+        tax_amount = Decimal(str(event.get('tax_amount', 0)))
+        discount_amount = Decimal(str(event.get('discount_amount', 0)))
+        total_amount = subtotal + tax_amount - discount_amount
+
+        # Build PO record
+        po_record = {
+            "po_id": po_id,
+            "po_number": po_number,
+            "organization_id": organization_id,
+            "vendor": {
+                "vendor_id": vendor.get('vendor_id'),
+                "vendor_code": vendor_code,
+                "vendor_name": vendor.get('vendor_name')
+            },
+            "po_date": po_date,
+            "delivery_date": event.get('delivery_date', ''),
+            "expected_delivery_date": event.get('delivery_date', ''),
+            "status": "open",
+            "lines": processed_lines,
+            "totals": {
+                "subtotal": float(subtotal),
+                "tax_amount": float(tax_amount),
+                "discount_amount": float(discount_amount),
+                "total_amount": float(total_amount),
+                "currency_code": event.get('currency_code', 'EUR')
+            },
+            "shipping_address": event.get('shipping_address', {}),
+            "payment_terms": event.get('payment_terms', vendor.get('payment_terms', {})),
+            "notes": event.get('notes', ''),
+            "receipts": [],
+            "metadata": {
+                "created_by": event.get('created_by', 'system'),
+                "created_at": timestamp,
+                "updated_at": timestamp,
+                "version": 1
+            },
+            "custom_fields": event.get('custom_fields', {})
+        }
+
+        # S3 keys
+        po_key = f"transactions/purchase-orders/{organization_id}/{year}/{month}/{po_id}.json"
+
+        # Index keys
+        vendor_index_key = f"indexes/pos-by-vendor/{organization_id}/{vendor_code}/{po_id}.json"
+        status_index_key = f"indexes/pos-by-status/{organization_id}/open/{po_id}.json"
+
+        # Index records
+        index_record = {
+            "po_id": po_id,
+            "po_number": po_number,
+            "po_date": po_date,
+            "vendor_code": vendor_code,
+            "vendor_name": vendor.get('vendor_name'),
+            "total_amount": float(total_amount),
+            "status": "open"
+        }
+
+        # Write to S3
+        _put_json_to_s3(po_key, po_record)
+        _put_json_to_s3(vendor_index_key, index_record)
+        _put_json_to_s3(status_index_key, index_record)
+
+        print(f"✅ Purchase Order created: {po_number}")
+        print(f"   PO ID: {po_id}")
+        print(f"   Vendor: {vendor_code}")
+        print(f"   Lines: {len(processed_lines)}")
+        print(f"   Total: {total_amount}")
+
+        # Return success response
+        return success_response(201, {
+            "message": "Purchase order created successfully",
+            "po_id": po_id,
+            "po_number": po_number,
+            "vendor_code": vendor_code,
+            "vendor_name": vendor.get('vendor_name'),
+            "po_date": po_date,
+            "status": "open",
+            "total_amount": float(total_amount),
+            "line_count": len(processed_lines),
+            "s3_key": po_key
+        })
+
+    except ValueError as e:
+        print(f"❌ Validation error: {str(e)}")
+        return error_response(400, str(e))
+
+    except Exception as e:
+        print(f"❌ Error creating purchase order: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return error_response(500, f"Internal server error: {str(e)}")

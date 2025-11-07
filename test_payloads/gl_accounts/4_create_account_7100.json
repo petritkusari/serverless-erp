@@ -1,0 +1,11 @@
+{
+  "organization_id": "org-c3ba6548",
+  "account_code": "7100",
+  "account_name": "Gain on Sale of Assets",
+  "account_type": "Revenue",
+  "normal_balance": "Credit",
+  "is_active": true,
+  "is_system_account": false,
+  "description": "Gain realized on disposal of fixed assets",
+  "currency_code": "EUR"
+}

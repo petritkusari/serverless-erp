@@ -1,0 +1,1 @@
+{"statusCode": 200, "body": "{\"transaction_id\": \"txn-10e7022e431d\", \"picked_batches\": [{\"batch_number\": \"VIRTUAL-BATCH\", \"quantity\": 1.0}], \"balance\": {\"quantity_on_hand\": \"7.0\", \"quantity_reserved\": 0}, \"total_cogs\": 0.0}", "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}}

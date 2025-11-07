@@ -1,0 +1,222 @@
+"""
+Asset Update Lambda Function
+Updates existing fixed asset records
+"""
+
+import json
+import boto3
+import os
+from datetime import datetime
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get('BUCKET_NAME', 'erp-serv-acc-dev-europe-frankfurt')
+REGION = os.environ.get('AWS_REGION', 'eu-central-1')
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client('s3', region_name=REGION)
+
+# ---------- UTILS ----------
+def _iso():
+    return datetime.utcnow().isoformat() + 'Z'
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode('utf-8'),
+        ContentType='application/json'
+    )
+    return resp.get('ETag', '').strip('"')
+
+def lambda_handler(event, context):
+    """
+    Update Fixed Asset
+
+    Input:
+    {
+        "organization_id": "ORG001",
+        "asset_id": "fa-xxxxx",
+        "updates": {
+            "asset_name": "New name",
+            "description": "New description",
+            "location_code": "NEW_LOC",
+            ...
+        },
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if 'body' in event:
+                payload = json.loads(event['body'])
+            else:
+                payload = event
+        else:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'Invalid input format'})
+            }
+
+        # Validate required fields
+        if 'organization_id' not in payload or 'asset_id' not in payload:
+            return {
+                'statusCode': 400,
+                'body': json.dumps({'error': 'organization_id and asset_id are required'})
+            }
+
+        org_id = payload['organization_id']
+        asset_id = payload['asset_id']
+
+        # Get existing asset
+        asset_key = f"master-data/fixed-assets/{org_id}/{asset_id}.json"
+        asset = _get_json(asset_key)
+
+        if not asset:
+            return {
+                'statusCode': 404,
+                'body': json.dumps({'error': f'Asset {asset_id} not found'})
+            }
+
+        # Get updates
+        updates = payload.get('updates', {})
+        user_id = payload.get('user_id', 'system')
+
+        # Track what changed
+        changes = []
+
+        # Simple field updates
+        simple_fields = {
+            'asset_name': 'asset_name',
+            'description': 'description',
+            'status': 'status',
+            'condition': 'physical_info.condition'
+        }
+
+        for update_key, asset_path in simple_fields.items():
+            if update_key in updates:
+                old_value = asset.get(update_key) if '.' not in asset_path else asset
+                for part in asset_path.split('.'):
+                    old_value = old_value.get(part, '')
+
+                new_value = updates[update_key]
+                if old_value != new_value:
+                    changes.append(f"{update_key}: '{old_value}' -> '{new_value}'")
+
+                    # Update the value
+                    if '.' in asset_path:
+                        parts = asset_path.split('.')
+                        target = asset
+                        for part in parts[:-1]:
+                            target = target[part]
+                        target[parts[-1]] = new_value
+                    else:
+                        asset[update_key] = new_value
+
+        # Location update
+        if 'location_code' in updates:
+            old_loc = asset['location_info']['location_code']
+            new_loc = updates['location_code']
+            if old_loc != new_loc:
+                # Validate new location exists
+                loc_key = f"master-data/asset-locations/{org_id}/{new_loc}.json"
+                location = _get_json(loc_key)
+                if not location:
+                    return {
+                        'statusCode': 404,
+                        'body': json.dumps({'error': f'Location {new_loc} not found'})
+                    }
+
+                asset['location_info'] = {
+                    'location_code': location['location_code'],
+                    'location_name': location['location_name'],
+                    'building': location.get('physical_details', {}).get('building', ''),
+                    'floor': location.get('physical_details', {}).get('floor', ''),
+                    'room': location.get('physical_details', {}).get('room', ''),
+                    'responsible_party': location.get('contact_info', {}).get('responsible_person', '')
+                }
+                changes.append(f"location: '{old_loc}' -> '{new_loc}'")
+
+        # Assignment info updates
+        if 'assignment_info' in updates:
+            for key, value in updates['assignment_info'].items():
+                if asset['assignment_info'].get(key) != value:
+                    old_val = asset['assignment_info'].get(key)
+                    asset['assignment_info'][key] = value
+                    changes.append(f"assignment.{key}: '{old_val}' -> '{value}'")
+
+        # Physical info updates
+        if 'physical_info' in updates:
+            for key, value in updates['physical_info'].items():
+                if asset['physical_info'].get(key) != value:
+                    old_val = asset['physical_info'].get(key)
+                    asset['physical_info'][key] = value
+                    changes.append(f"physical.{key}: '{old_val}' -> '{value}'")
+
+        # Insurance updates
+        if 'insurance_info' in updates:
+            for key, value in updates['insurance_info'].items():
+                if asset['insurance_info'].get(key) != value:
+                    asset['insurance_info'][key] = value
+
+        # Maintenance updates
+        if 'maintenance_info' in updates:
+            for key, value in updates['maintenance_info'].items():
+                if asset['maintenance_info'].get(key) != value:
+                    asset['maintenance_info'][key] = value
+
+        # Custom fields
+        if 'custom_fields' in updates:
+            asset['custom_fields'].update(updates['custom_fields'])
+
+        # Add to audit trail
+        if changes:
+            asset['audit_trail'].append({
+                'action': 'UPDATED',
+                'date': _iso(),
+                'user_id': user_id,
+                'details': 'Asset updated: ' + '; '.join(changes)
+            })
+
+        # Update metadata
+        asset['metadata']['updated_by'] = user_id
+        asset['metadata']['updated_at'] = _iso()
+        asset['metadata']['version'] += 1
+
+        # Save updated asset
+        _put_json(asset_key, asset)
+
+        return {
+            'statusCode': 200,
+            'body': json.dumps({
+                'message': 'Asset updated successfully',
+                'asset_id': asset_id,
+                'asset_number': asset['asset_number'],
+                'changes': changes,
+                'version': asset['metadata']['version']
+            })
+        }
+
+    except Exception as e:
+        return {
+            'statusCode': 500,
+            'body': json.dumps({
+                'error': 'Internal server error',
+                'message': str(e)
+            })
+        }

@@ -1,0 +1,1 @@
+{"statusCode": 200, "body": "{\"report_type\": \"Balance Sheet\", \"report_currency\": \"USD\", \"as_of_date\": \"2025-10-30\", \"assets\": {\"accounts\": [], \"total\": 0}, \"liabilities\": {\"accounts\": [], \"total\": 0}, \"equity\": {\"accounts\": [], \"total\": 0}, \"totals\": {\"total_assets\": 0, \"total_liabilities_and_equity\": 0, \"balance\": 0}}"}

@@ -1,0 +1,11 @@
+{
+  "operation": "LIST",
+  "organization_id": "org-c3ba6548",
+  "filters": {
+    "status": "active"
+  },
+  "pagination": {
+    "page": 1,
+    "page_size": 10
+  }
+}

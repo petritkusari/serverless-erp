@@ -1,0 +1,1 @@
+{"errorMessage": "Validation error: Missing required fields: entry_date, description, lines", "errorType": "ValueError", "requestId": "5077ca99-be36-4ef9-9c17-0f7ffdd6fac0", "stackTrace": ["  File \"/var/task/lambda_function.py\", line 373, in lambda_handler\n    raise ValueError(f\"Validation error: {error}\")\n"]}

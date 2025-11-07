@@ -1,0 +1,511 @@
+import json, os, uuid, datetime, boto3
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("BUCKET_NAME", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+BASE_CURRENCY = os.environ.get("BASE_CURRENCY", "EUR")
+EXCHANGE_RATE_LAMBDA = os.environ.get("EXCHANGE_RATE_LAMBDA", "exchange_rate_manage")
+FX_GAIN_UNREALIZED = os.environ.get("FX_GAIN_UNREALIZED", "5320")
+FX_LOSS_UNREALIZED = os.environ.get("FX_LOSS_UNREALIZED", "5330")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- LAMBDA CLIENT ----------
+lambda_client = boto3.client("lambda", region_name=REGION)
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + "Z"
+
+def _period_from_date(date_str):
+    """Extract period (YYYY-MM) from date (YYYY-MM-DD)"""
+    return date_str[:7]
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def get_exchange_rate(from_currency, to_currency, rate_date):
+    """Get exchange rate by calling exchange_rate_manage Lambda"""
+    if from_currency == to_currency:
+        return 1.0, 1.0, rate_date, "SAME_CURRENCY"
+
+    try:
+        payload = {
+            "operation": "GET_RATE",
+            "from_currency": from_currency,
+            "to_currency": to_currency,
+            "rate_date": rate_date
+        }
+
+        response = lambda_client.invoke(
+            FunctionName=EXCHANGE_RATE_LAMBDA,
+            InvocationType="RequestResponse",
+            Payload=json.dumps(payload)
+        )
+
+        result = json.loads(response["Payload"].read().decode("utf-8"))
+
+        if result.get("statusCode") != 200:
+            error_body = json.loads(result.get("body", "{}"))
+            raise Exception(f"Exchange rate fetch failed: {error_body}")
+
+        body = json.loads(result["body"])
+        return (
+            body["exchange_rate"],
+            body.get("inverse_rate", 1.0 / body["exchange_rate"]),
+            body["rate_date"],
+            body.get("rate_source", "UNKNOWN")
+        )
+
+    except Exception as e:
+        raise Exception(f"Failed to get exchange rate {from_currency}/{to_currency}: {str(e)}")
+
+def find_open_ar_invoices(org_id):
+    """Find all open AR invoices with foreign currency balances"""
+    prefix = f"transactions/invoices/sales/{org_id}/"
+
+    open_invoices = []
+
+    try:
+        paginator = s3.get_paginator('list_objects_v2')
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+
+        for page in pages:
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if obj['Key'].endswith('.json'):
+                    invoice = _get_json(obj['Key'])
+                    if invoice and invoice.get('status') in ['open', 'partial']:
+                        # Check if multi-currency and has balance
+                        currency_info = invoice.get('currency_info', {})
+                        if currency_info and currency_info.get('transaction_currency') != BASE_CURRENCY:
+                            base_balance = invoice['totals']['base_currency']['balance_due']
+                            if base_balance > 0:
+                                open_invoices.append({
+                                    'type': 'AR',
+                                    'document_id': invoice['invoice_id'],
+                                    'document_number': invoice['invoice_number'],
+                                    'document_date': invoice['invoice_date'],
+                                    'transaction_currency': currency_info['transaction_currency'],
+                                    'transaction_balance': invoice['totals']['transaction_currency']['balance_due'],
+                                    'original_rate': currency_info['exchange_rate'],
+                                    'base_balance_recorded': base_balance,
+                                    's3_key': obj['Key']
+                                })
+    except Exception as e:
+        raise Exception(f"Error finding open AR invoices: {str(e)}")
+
+    return open_invoices
+
+def find_open_ap_bills(org_id):
+    """Find all open AP bills with foreign currency balances"""
+    prefix = f"transactions/bills/purchase/{org_id}/"
+
+    open_bills = []
+
+    try:
+        paginator = s3.get_paginator('list_objects_v2')
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+
+        for page in pages:
+            if 'Contents' not in page:
+                continue
+
+            for obj in page['Contents']:
+                if obj['Key'].endswith('.json'):
+                    bill = _get_json(obj['Key'])
+                    if bill and bill.get('status') in ['open', 'partial']:
+                        # Check if multi-currency and has balance
+                        currency_info = bill.get('currency_info', {})
+                        if currency_info and currency_info.get('transaction_currency') != BASE_CURRENCY:
+                            base_balance = bill['totals']['base_currency']['balance_due']
+                            if base_balance > 0:
+                                open_bills.append({
+                                    'type': 'AP',
+                                    'document_id': bill['bill_id'],
+                                    'document_number': bill['bill_number'],
+                                    'document_date': bill['bill_date'],
+                                    'transaction_currency': currency_info['transaction_currency'],
+                                    'transaction_balance': bill['totals']['transaction_currency']['balance_due'],
+                                    'original_rate': currency_info['exchange_rate'],
+                                    'base_balance_recorded': base_balance,
+                                    's3_key': obj['Key']
+                                })
+    except Exception as e:
+        raise Exception(f"Error finding open AP bills: {str(e)}")
+
+    return open_bills
+
+def calculate_revaluation(documents, revaluation_date):
+    """Calculate unrealized FX gain/loss for open documents"""
+    revaluation_entries = []
+    total_gain = 0.0
+    total_loss = 0.0
+
+    for doc in documents:
+        try:
+            # Get current exchange rate
+            current_rate, _, rate_date, rate_source = get_exchange_rate(
+                doc['transaction_currency'],
+                BASE_CURRENCY,
+                revaluation_date
+            )
+
+            # Calculate what balance should be at current rate
+            current_base_balance = round(doc['transaction_balance'] * current_rate, 2)
+
+            # Calculate unrealized gain/loss
+            # For AR: If current < recorded = Loss (customer owes less in base currency)
+            # For AP: If current < recorded = Gain (we owe less in base currency)
+            revaluation_amount = current_base_balance - doc['base_balance_recorded']
+
+            if doc['type'] == 'AR':
+                # AR: positive difference = gain, negative = loss
+                fx_type = 'GAIN' if revaluation_amount > 0 else 'LOSS' if revaluation_amount < 0 else 'NONE'
+            else:  # AP
+                # AP: positive difference = loss, negative = gain (opposite of AR)
+                fx_type = 'LOSS' if revaluation_amount > 0 else 'GAIN' if revaluation_amount < 0 else 'NONE'
+
+            if fx_type != 'NONE':
+                fx_amount = abs(revaluation_amount)
+
+                if fx_type == 'GAIN':
+                    total_gain += fx_amount
+                else:
+                    total_loss += fx_amount
+
+                revaluation_entries.append({
+                    'document_type': doc['type'],
+                    'document_id': doc['document_id'],
+                    'document_number': doc['document_number'],
+                    'transaction_currency': doc['transaction_currency'],
+                    'transaction_balance': doc['transaction_balance'],
+                    'original_rate': doc['original_rate'],
+                    'current_rate': current_rate,
+                    'rate_source': rate_source,
+                    'base_balance_recorded': doc['base_balance_recorded'],
+                    'base_balance_current': current_base_balance,
+                    'revaluation_amount': revaluation_amount,
+                    'fx_type': fx_type,
+                    'fx_amount': fx_amount
+                })
+
+        except Exception as e:
+            print(f"Error revaluing {doc['document_number']}: {str(e)}")
+            continue
+
+    return revaluation_entries, total_gain, total_loss
+
+def create_revaluation_journal_entry(org_id, revaluation_entries, total_gain, total_loss, revaluation_date, user_id):
+    """Create journal entry for currency revaluation"""
+
+    if total_gain == 0 and total_loss == 0:
+        return None  # No revaluation needed
+
+    # Build journal entry lines
+    je_lines = []
+    line_num = 1
+
+    # AR revaluations
+    ar_entries = [e for e in revaluation_entries if e['document_type'] == 'AR']
+    if ar_entries:
+        for entry in ar_entries:
+            if entry['fx_type'] == 'LOSS':
+                # Dr Unrealized FX Loss, Cr AR
+                je_lines.append({
+                    "line_number": line_num,
+                    "account_code": FX_LOSS_UNREALIZED,
+                    "debit": round(entry['fx_amount'], 2),
+                    "credit": 0.0,
+                    "description": f"Unrealized FX loss on {entry['document_number']}"
+                })
+                line_num += 1
+            else:  # GAIN
+                # Dr AR, Cr Unrealized FX Gain
+                je_lines.append({
+                    "line_number": line_num,
+                    "account_code": "1200",  # AR account
+                    "debit": round(entry['fx_amount'], 2),
+                    "credit": 0.0,
+                    "description": f"Revalue AR for {entry['document_number']}"
+                })
+                line_num += 1
+
+    # AP revaluations
+    ap_entries = [e for e in revaluation_entries if e['document_type'] == 'AP']
+    if ap_entries:
+        for entry in ap_entries:
+            if entry['fx_type'] == 'LOSS':
+                # Dr Unrealized FX Loss, Cr AP (increase liability)
+                je_lines.append({
+                    "line_number": line_num,
+                    "account_code": FX_LOSS_UNREALIZED,
+                    "debit": round(entry['fx_amount'], 2),
+                    "credit": 0.0,
+                    "description": f"Unrealized FX loss on {entry['document_number']}"
+                })
+                line_num += 1
+            else:  # GAIN
+                # Dr AP (reduce liability), Cr Unrealized FX Gain
+                je_lines.append({
+                    "line_number": line_num,
+                    "account_code": "2100",  # AP account
+                    "debit": round(entry['fx_amount'], 2),
+                    "credit": 0.0,
+                    "description": f"Revalue AP for {entry['document_number']}"
+                })
+                line_num += 1
+
+    # Offsetting entries for gains
+    if total_gain > 0:
+        je_lines.append({
+            "line_number": line_num,
+            "account_code": FX_GAIN_UNREALIZED,
+            "debit": 0.0,
+            "credit": round(total_gain, 2),
+            "description": "Unrealized FX gains"
+        })
+        line_num += 1
+
+    # Offsetting entries for AR/AP (already included above per document)
+    # We need to create offsetting credit to AR for losses and credit to AP for losses
+    ar_loss_total = sum(e['fx_amount'] for e in ar_entries if e['fx_type'] == 'LOSS')
+    if ar_loss_total > 0:
+        je_lines.append({
+            "line_number": line_num,
+            "account_code": "1200",  # AR
+            "debit": 0.0,
+            "credit": round(ar_loss_total, 2),
+            "description": "Revalue AR for FX losses"
+        })
+        line_num += 1
+
+    ap_loss_total = sum(e['fx_amount'] for e in ap_entries if e['fx_type'] == 'LOSS')
+    if ap_loss_total > 0:
+        je_lines.append({
+            "line_number": line_num,
+            "account_code": "2100",  # AP
+            "debit": 0.0,
+            "credit": round(ap_loss_total, 2),
+            "description": "Revalue AP for FX losses"
+        })
+        line_num += 1
+
+    # Invoke journal_entry_create Lambda
+    je_payload = {
+        "organization_id": org_id,
+        "entry_date": revaluation_date,
+        "description": f"Currency Revaluation - {revaluation_date}",
+        "reference_number": f"REVAL-{revaluation_date}",
+        "source_type": "CURRENCY_REVALUATION",
+        "source_id": f"reval-{revaluation_date}",
+        "lines": je_lines,
+        "user_id": user_id,
+        "is_reversible": True  # This entry should reverse next period
+    }
+
+    try:
+        response = lambda_client.invoke(
+            FunctionName="journal_entry_create",
+            InvocationType="RequestResponse",
+            Payload=json.dumps(je_payload)
+        )
+
+        result = json.loads(response["Payload"].read().decode("utf-8"))
+
+        if result.get("statusCode") != 201:
+            raise Exception(f"Journal entry creation failed: {result.get('body')}")
+
+        body = json.loads(result["body"])
+        return body["journal_entry_id"]
+
+    except Exception as e:
+        raise Exception(f"Failed to create revaluation journal entry: {str(e)}")
+
+def create_revaluation_record(org_id, revaluation_date, revaluation_entries, total_gain, total_loss, je_id, user_id):
+    """Create revaluation record in S3"""
+    revaluation_id = f"reval-{str(uuid.uuid4())[:12]}"
+
+    record = {
+        "revaluation_id": revaluation_id,
+        "organization_id": org_id,
+        "revaluation_date": revaluation_date,
+        "period": _period_from_date(revaluation_date),
+
+        "summary": {
+            "total_documents_revalued": len(revaluation_entries),
+            "ar_documents": len([e for e in revaluation_entries if e['document_type'] == 'AR']),
+            "ap_documents": len([e for e in revaluation_entries if e['document_type'] == 'AP']),
+            "total_unrealized_gain": total_gain,
+            "total_unrealized_loss": total_loss,
+            "net_unrealized_fx": total_gain - total_loss
+        },
+
+        "revaluation_entries": revaluation_entries,
+
+        "journal_entry": {
+            "journal_entry_id": je_id,
+            "posted": True,
+            "posted_at": _iso()
+        },
+
+        "metadata": {
+            "created_by": user_id,
+            "created_at": _iso(),
+            "revaluation_type": "MONTH_END"
+        }
+    }
+
+    # Write to S3
+    yyyy, mm = revaluation_date[:7].split('-')
+    key = f"transactions/revaluations/{org_id}/{yyyy}/{mm}/{revaluation_id}.json"
+    _put_json(key, record)
+
+    return record, key
+
+def lambda_handler(event, context):
+    """
+    Perform currency revaluation for month-end closing
+
+    Expected input:
+    {
+        "operation": "REVALUE",
+        "organization_id": "org-c3ba6548",
+        "revaluation_date": "2025-10-31",
+        "user_id": "admin"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        required = ["organization_id"]
+        missing = [f for f in required if f not in payload]
+        if missing:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": f"Missing required fields: {', '.join(missing)}"})
+            }
+
+        org_id = payload["organization_id"]
+        user_id = payload.get("user_id", "system")
+        revaluation_date = payload.get("revaluation_date", datetime.date.today().isoformat())
+
+        # Find open AR invoices
+        print(f"Finding open AR invoices...")
+        open_ar = find_open_ar_invoices(org_id)
+        print(f"Found {len(open_ar)} open AR invoices")
+
+        # Find open AP bills
+        print(f"Finding open AP bills...")
+        open_ap = find_open_ap_bills(org_id)
+        print(f"Found {len(open_ap)} open AP bills")
+
+        # Combine all documents
+        all_documents = open_ar + open_ap
+
+        if len(all_documents) == 0:
+            return {
+                "statusCode": 200,
+                "body": json.dumps({
+                    "message": "No open foreign currency balances to revalue",
+                    "ar_documents": 0,
+                    "ap_documents": 0,
+                    "total_gain": 0.0,
+                    "total_loss": 0.0
+                })
+            }
+
+        # Calculate revaluations
+        print(f"Calculating revaluations for {len(all_documents)} documents...")
+        revaluation_entries, total_gain, total_loss = calculate_revaluation(all_documents, revaluation_date)
+
+        if len(revaluation_entries) == 0:
+            return {
+                "statusCode": 200,
+                "body": json.dumps({
+                    "message": "No revaluation adjustments needed (no FX movements)",
+                    "documents_reviewed": len(all_documents),
+                    "total_gain": 0.0,
+                    "total_loss": 0.0
+                })
+            }
+
+        # Create journal entry
+        print(f"Creating revaluation journal entry...")
+        je_id = create_revaluation_journal_entry(
+            org_id, revaluation_entries, total_gain, total_loss,
+            revaluation_date, user_id
+        )
+
+        # Create revaluation record
+        print(f"Creating revaluation record...")
+        record, s3_key = create_revaluation_record(
+            org_id, revaluation_date, revaluation_entries,
+            total_gain, total_loss, je_id, user_id
+        )
+
+        # Success response
+        return {
+            "statusCode": 201,
+            "body": json.dumps({
+                "message": "Currency revaluation completed successfully",
+                "revaluation_id": record["revaluation_id"],
+                "revaluation_date": revaluation_date,
+                "documents_revalued": len(revaluation_entries),
+                "ar_documents": len([e for e in revaluation_entries if e['document_type'] == 'AR']),
+                "ap_documents": len([e for e in revaluation_entries if e['document_type'] == 'AP']),
+                "total_unrealized_gain": total_gain,
+                "total_unrealized_loss": total_loss,
+                "net_unrealized_fx": total_gain - total_loss,
+                "journal_entry_id": je_id,
+                "s3_key": s3_key
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

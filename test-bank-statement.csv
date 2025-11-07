@@ -1,0 +1,6 @@
+Date,Description,Debit,Credit,Balance
+2025-11-01,Opening Balance,0.00,0.00,10000.00
+2025-11-01,Customer Payment - CHK-123456,500.00,0.00,10500.00
+2025-11-02,Wire Transfer In,1000.00,0.00,11500.00
+2025-11-02,Service Fee,0.00,15.00,11485.00
+2025-11-03,Check #1234 - Vendor Payment,0.00,250.00,11235.00

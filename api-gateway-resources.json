@@ -1,0 +1,93 @@
+{
+    "items": [
+        {
+            "id": "2tkshn",
+            "parentId": "i9ygel",
+            "pathPart": "issue",
+            "path": "/api/v1/inventory/{location_id}/issue",
+            "resourceMethods": {
+                "POST": {}
+            }
+        },
+        {
+            "id": "4g3ms6lez4",
+            "path": "/"
+        },
+        {
+            "id": "65j364",
+            "parentId": "i9ygel",
+            "pathPart": "receipt",
+            "path": "/api/v1/inventory/{location_id}/receipt",
+            "resourceMethods": {
+                "POST": {}
+            }
+        },
+        {
+            "id": "6kzdhh",
+            "parentId": "tqkrrp",
+            "pathPart": "balance",
+            "path": "/api/v1/inventory/{location_id}/{product_id}/balance",
+            "resourceMethods": {
+                "GET": {}
+            }
+        },
+        {
+            "id": "achmp4",
+            "parentId": "4g3ms6lez4",
+            "pathPart": "api",
+            "path": "/api"
+        },
+        {
+            "id": "d7r2h3",
+            "parentId": "ywd4v3",
+            "pathPart": "inventory",
+            "path": "/api/v1/inventory"
+        },
+        {
+            "id": "diadhc",
+            "parentId": "ywd4v3",
+            "pathPart": "warehouses",
+            "path": "/api/v1/warehouses",
+            "resourceMethods": {
+                "GET": {},
+                "POST": {}
+            }
+        },
+        {
+            "id": "i9ygel",
+            "parentId": "d7r2h3",
+            "pathPart": "{location_id}",
+            "path": "/api/v1/inventory/{location_id}"
+        },
+        {
+            "id": "rt4jsp",
+            "parentId": "ywd4v3",
+            "pathPart": "health",
+            "path": "/api/v1/health",
+            "resourceMethods": {
+                "GET": {}
+            }
+        },
+        {
+            "id": "tqkrrp",
+            "parentId": "i9ygel",
+            "pathPart": "{product_id}",
+            "path": "/api/v1/inventory/{location_id}/{product_id}"
+        },
+        {
+            "id": "uhfi7y",
+            "parentId": "diadhc",
+            "pathPart": "{location_id}",
+            "path": "/api/v1/warehouses/{location_id}",
+            "resourceMethods": {
+                "GET": {}
+            }
+        },
+        {
+            "id": "ywd4v3",
+            "parentId": "achmp4",
+            "pathPart": "v1",
+            "path": "/api/v1"
+        }
+    ]
+}

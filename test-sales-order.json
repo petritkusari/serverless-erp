@@ -1,0 +1,23 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "customer_id": "cust-test-001",
+  "order_date": "2025-10-28",
+  "requested_delivery_date": "2025-11-05",
+  "payment_terms": "NET_30",
+  "currency": "EUR",
+  "notes": "Test order for Phase 3A",
+  "lines": [
+    {
+      "product_id": "prd-f345bab34ba4",
+      "quantity_ordered": 100,
+      "unit_price": 10.50,
+      "discount_percentage": 5.0,
+      "tax_code": "VAT_20",
+      "notes": "Aspirin 500mg Tablets"
+    }
+  ],
+  "user_context": {
+    "username": "test_user@example.com"
+  }
+}

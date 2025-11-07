@@ -1,0 +1,439 @@
+{
+  "pass": 18,
+  "fail": 57,
+  "skip": 0,
+  "details": [
+    {
+      "function": "warehouse-list",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "warehouse-get",
+      "status": "FAIL",
+      "status_code": 404,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id\"}"
+    },
+    {
+      "function": "inventory-balance",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id, product_id\"}"
+    },
+    {
+      "function": "products_get",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"ok\": false, \"error\": \"InvalidOperation\", \"message\": \"Unknown operation: GET\", \"valid_operations\": [\"create\", \"get\", \"get_by_code\", \"get_by_gtin\", \"list\", \"search\", \"update\", \"delete\", \"statistics\"]}"
+    },
+    {
+      "function": "invoice_list",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "account_list",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "account_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: account_code, account_name, account_type\"}"
+    },
+    {
+      "function": "account_update",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: account_code, updates\"}"
+    },
+    {
+      "function": "asset_category_manage",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "asset_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: asset_name, category_code, acquisition_date, original_cost\"}"
+    },
+    {
+      "function": "asset_get",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"organization_id and asset_id are required\"}"
+    },
+    {
+      "function": "asset_list",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "asset_location_manage",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "asset_update",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"organization_id and asset_id are required\"}"
+    },
+    {
+      "function": "bank_account_create",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "bill_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: vendor_code, lines\"}"
+    },
+    {
+      "function": "bill_create_multicurrency",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: vendor_code, lines\"}"
+    },
+    {
+      "function": "bill_list",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "create_organization",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "create_party",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "create_product",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"ok\": false, \"error\": \"Invalid operation\"}"
+    },
+    {
+      "function": "currency_manage",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "currency_revaluation",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "customer_aging",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "customer_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: customer_code, customer_name\"}"
+    },
+    {
+      "function": "customer_list",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "cycle_count_plan_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"status\": \"error\", \"error\": {\"type\": \"ValidationError\", \"message\": \"plan_name is required\"}}"
+    },
+    {
+      "function": "cycle_count_report",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "cycle_count_sheet_complete",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"status\": \"error\", \"error\": {\"type\": \"ValidationError\", \"message\": \"count_sheet_id is required\"}}"
+    },
+    {
+      "function": "cycle_count_sheet_generate",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"status\": \"error\", \"error\": {\"type\": \"ValidationError\", \"message\": \"plan_id is required\"}}"
+    },
+    {
+      "function": "cycle_count_sheet_update",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"status\": \"error\", \"error\": {\"type\": \"ValidationError\", \"message\": \"count_sheet_id is required\"}}"
+    },
+    {
+      "function": "cycle_count_variance_review",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"status\": \"error\", \"error\": {\"type\": \"ValidationError\", \"message\": \"count_sheet_id is required\"}}"
+    },
+    {
+      "function": "depreciation_calculate",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: asset_id, book, calculation_date\"}"
+    },
+    {
+      "function": "depreciation_run",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"organization_id and period are required\"}"
+    },
+    {
+      "function": "erp-validate-industry-templates",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "exchange_rate_manage",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Unknown operation: LIST\"}"
+    },
+    {
+      "function": "get-code",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "get_fields_for_party_type",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "get_organization",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "get_party",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "inventory-adjustment",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id, product_id, adjustment_quantity\"}"
+    },
+    {
+      "function": "inventory-expiring",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "inventory-issue",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id, product_id, quantity\"}"
+    },
+    {
+      "function": "inventory-receipt",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id, product_id, quantity\"}"
+    },
+    {
+      "function": "inventory-release",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id, product_id, quantity\"}"
+    },
+    {
+      "function": "inventory-reserve",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id, product_id, quantity\"}"
+    },
+    {
+      "function": "inventory-transfer",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: from_location, to_location, product_id, quantity\"}"
+    },
+    {
+      "function": "invoice_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: customer_code, lines\"}"
+    },
+    {
+      "function": "journal_entry_create",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Validation error: Missing required fields: entry_date, description, lines"
+    },
+    {
+      "function": "journal_entry_list",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "journal_entry_reverse",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: original_entry_id, original_entry_date, reversal_date\"}"
+    },
+    {
+      "function": "mark_posting_success",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "Unknown error"
+    },
+    {
+      "function": "multicurrency_reporting",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Unknown operation: LIST\"}"
+    },
+    {
+      "function": "payment_make",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Unknown operation: LIST\"}"
+    },
+    {
+      "function": "payment_make_multicurrency",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: vendor_code, total_amount, payment_account_code, applied_to_bills\"}"
+    },
+    {
+      "function": "payment_receive",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: customer_code, total_amount, deposit_account_code, applied_to_invoices\"}"
+    },
+    {
+      "function": "payment_receive_multicurrency",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: customer_code, total_amount, deposit_account_code, applied_to_invoices\"}"
+    },
+    {
+      "function": "posting_queue_manage",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Unknown operation: LIST\"}"
+    },
+    {
+      "function": "purchase_order_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"vendor_code is required\"}"
+    },
+    {
+      "function": "reconciliation_auto_match",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"bank_account_id is required\"}"
+    },
+    {
+      "function": "record_pending_posting",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "Unknown error"
+    },
+    {
+      "function": "record_posting_failure",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "Unknown error"
+    },
+    {
+      "function": "sales_invoice_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Invalid operation\", \"valid_operations\": [\"CREATE\", \"POST\", \"GET\", \"APPLY_PAYMENT\", \"REVERSE_PAYMENT\", \"CANCEL\", \"VOID\"]}"
+    },
+    {
+      "function": "sales_invoice_create_multicurrency",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required field: customer_code\"}"
+    },
+    {
+      "function": "sales_order_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Invalid operation\", \"valid_operations\": [\"CREATE\", \"UPDATE\", \"CONFIRM\", \"CANCEL\", \"GET\", \"RECORD_FULFILLMENT\"]}"
+    },
+    {
+      "function": "update-party",
+      "status": "FAIL",
+      "status_code": 0,
+      "error": "Unknown error"
+    },
+    {
+      "function": "update_product",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"ok\": false, \"error\": \"organization_id and product_id required\"}"
+    },
+    {
+      "function": "vendor_aging",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "vendor_create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"Missing required fields: vendor_code, vendor_name\"}"
+    },
+    {
+      "function": "warehouse-create",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_code, location_name\"}"
+    },
+    {
+      "function": "warehouse-delete",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id\"}"
+    },
+    {
+      "function": "warehouse-get-by-code",
+      "status": "FAIL",
+      "status_code": 404,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_code\"}"
+    },
+    {
+      "function": "warehouse-search",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "warehouse-statistics",
+      "status": "PASS",
+      "status_code": 200
+    },
+    {
+      "function": "warehouse-update",
+      "status": "FAIL",
+      "status_code": 400,
+      "error": "{\"error\": \"ValidationError\", \"message\": \"Missing required fields: location_id\"}"
+    }
+  ]
+}

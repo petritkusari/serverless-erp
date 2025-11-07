@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"error\": \"Missing required fields: original_entry_id, original_entry_date, reversal_date\"}"}

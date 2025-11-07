@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "states:StartExecution",
+      "Resource": [
+        "arn:aws:states:eu-central-1:838559287915:stateMachine:MultiCurrencyInvoicePostingWorkflow",
+        "arn:aws:states:eu-central-1:838559287915:stateMachine:MultiCurrencyBillPostingWorkflow",
+        "arn:aws:states:eu-central-1:838559287915:stateMachine:MultiCurrencyPaymentMakePostingWorkflow",
+        "arn:aws:states:eu-central-1:838559287915:stateMachine:MultiCurrencyPaymentReceivePostingWorkflow"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+================================================================================
+TESTING 6 PREVIOUSLY FAILING FUNCTIONS - FIXED VERSION
+================================================================================
+
+[09:04:01] Found product: prd-03fb06974dda
+
+1. Testing journal_entry_reverse...
+----------------------------------------
+[09:04:02] Found journal entry: je-dd5103b4-851 from 2025-01-15
+[09:04:02] Testing journal_entry_reverse...
+  [FAIL] journal_entry_reverse - cannot access local variable 'json' where it is not associated with a value (829ms)
+
+2. Testing bank_statement_import...
+----------------------------------------
+[09:04:03] Found bank account: bank-001
+[09:04:03] Testing bank_statement_import...
+  [PASS] bank_statement_import (1430ms)
+
+3-6. Testing inventory microservices...
+----------------------------------------
+[09:04:04] Testing warehouse-create...
+  [PASS] warehouse-create (1018ms)
+[09:04:05] Created warehouse 1: None
+[09:04:05] Testing warehouse-create...
+  [PASS] warehouse-create (150ms)
+[09:04:05] Created warehouse 2: None
+
+3. Testing inventory-receipt...
+  [SKIP] inventory-receipt - Missing product or warehouse
+
+4. Testing inventory-issue...
+  [SKIP] inventory-issue - Missing product or warehouse
+
+5. Testing inventory-adjustment...
+  [SKIP] inventory-adjustment - Missing product or warehouse
+
+6. Testing inventory-transfer...
+  [SKIP] inventory-transfer - Missing product or warehouses
+
+================================================================================
+TEST SUMMARY
+================================================================================
+Passed: 1
+Failed: 5
+Total: 6
+Pass Rate: 16.7%
+================================================================================

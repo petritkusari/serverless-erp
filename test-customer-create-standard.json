@@ -1,0 +1,26 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "data": {
+    "customer_code": "CUST-TEST-001",
+    "customer_name": "Test Customer Corporation",
+    "customer_type": "Business",
+    "email": "test@customer.com",
+    "phone": "+1-555-0199",
+    "billing_address": {
+      "street": "123 Test Street",
+      "city": "Test City",
+      "state": "TC",
+      "postal_code": "12345",
+      "country": "US"
+    },
+    "payment_terms": "Net30",
+    "payment_days": 30,
+    "credit_limit": 10000.00,
+    "currency_code": "USD"
+  },
+  "user_context": {
+    "user_id": "usr-test-001",
+    "principal": "test@example.com"
+  }
+}

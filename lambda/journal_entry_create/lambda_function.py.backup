@@ -1,0 +1,468 @@
+import json, os, uuid, datetime, boto3
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+SOURCE_TYPES = {"MANUAL", "INVOICE", "PAYMENT", "ADJUSTMENT", "REVERSAL"}
+STATUS_POSTED = "posted"
+STATUS_DRAFT = "draft"
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + "Z"
+
+def _ymd():
+    t = _now()
+    return t.strftime("%Y"), t.strftime("%m"), t.strftime("%d")
+
+def _period_from_date(date_str):
+    """Extract period (YYYY-MM) from date (YYYY-MM-DD)"""
+    return date_str[:7]
+
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def _get_json_with_etag(key):
+    """Read JSON from S3 and return data with ETag"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        data = json.loads(obj["Body"].read().decode("utf-8"))
+        etag = obj.get("ETag", "").strip('"')
+        return data, etag
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None, None
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def _put_json_with_etag(key, data, if_match_etag):
+    """Write JSON to S3 with optimistic locking"""
+    try:
+        resp = s3.put_object(
+            Bucket=BUCKET,
+            Key=key,
+            Body=json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8"),
+            ContentType="application/json",
+            IfMatch=if_match_etag
+        )
+        return resp.get("ETag", "").strip('"')
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "PreconditionFailed":
+            raise ValueError("Concurrent modification detected. Please retry.")
+        raise
+
+def validate_required_fields(payload):
+    """Validate required top-level fields"""
+    required = ["organization_id", "entry_date", "description", "lines"]
+    missing = [f for f in required if f not in payload or not payload[f]]
+
+    if missing:
+        return False, f"Missing required fields: {', '.join(missing)}"
+
+    return True, None
+
+def validate_lines(lines):
+    """Validate journal entry lines"""
+    if not isinstance(lines, list):
+        return False, "lines must be an array"
+
+    if len(lines) < 2:
+        return False, "Journal entry must have at least 2 lines (double-entry bookkeeping)"
+
+    for i, line in enumerate(lines, 1):
+        # Check required fields
+        if "account_code" not in line:
+            return False, f"Line {i}: missing account_code"
+
+        # Check debit/credit
+        debit = Decimal(str(line.get("debit", 0)))
+        credit = Decimal(str(line.get("credit", 0)))
+
+        if debit < 0 or credit < 0:
+            return False, f"Line {i}: amounts cannot be negative"
+
+        if debit > 0 and credit > 0:
+            return False, f"Line {i}: cannot have both debit and credit amounts"
+
+        if debit == 0 and credit == 0:
+            return False, f"Line {i}: must have either debit or credit amount"
+
+    return True, None
+
+def calculate_totals(lines):
+    """Calculate total debits and credits"""
+    total_debit = Decimal("0")
+    total_credit = Decimal("0")
+
+    for line in lines:
+        total_debit += Decimal(str(line.get("debit", 0)))
+        total_credit += Decimal(str(line.get("credit", 0)))
+
+    is_balanced = total_debit == total_credit
+
+    return {
+        "total_debit": float(total_debit),
+        "total_credit": float(total_credit),
+        "is_balanced": is_balanced
+    }
+
+def get_account(org_id, account_code):
+    """Retrieve account details"""
+    account_key = f"master-data/accounts/{org_id}/{account_code}.json"
+    account = _get_json(account_key)
+
+    if not account:
+        raise ValueError(f"Account '{account_code}' not found")
+
+    if not account.get("is_active", True):
+        raise ValueError(f"Account '{account_code}' is inactive")
+
+    return account
+
+def enrich_lines_with_account_details(org_id, lines):
+    """Add account details to each line"""
+    enriched_lines = []
+    accounts_cache = {}
+
+    for i, line in enumerate(lines, 1):
+        account_code = line["account_code"]
+
+        # Get account details (use cache to avoid multiple S3 reads)
+        if account_code not in accounts_cache:
+            accounts_cache[account_code] = get_account(org_id, account_code)
+
+        account = accounts_cache[account_code]
+
+        enriched_line = {
+            "line_number": i,
+            "account_code": account_code,
+            "account_id": account["account_id"],
+            "account_name": account["account_name"],
+            "debit": float(Decimal(str(line.get("debit", 0)))),
+            "credit": float(Decimal(str(line.get("credit", 0)))),
+            "description": line.get("description", ""),
+            "currency_code": line.get("currency_code", account.get("currency_code", "EUR"))
+        }
+
+        enriched_lines.append(enriched_line)
+
+    return enriched_lines, accounts_cache
+
+def create_journal_entry_record(payload, entry_id, enriched_lines, totals):
+    """Build the journal entry JSON record"""
+    entry_date = payload["entry_date"]
+    period = _period_from_date(entry_date)
+
+    record = {
+        "journal_entry_id": entry_id,
+        "organization_id": payload["organization_id"],
+        "entry_date": entry_date,
+        "posting_date": datetime.date.today().isoformat(),
+        "period": period,
+        "description": payload["description"],
+        "reference_number": payload.get("reference_number", ""),
+        "source_type": payload.get("source_type", "MANUAL"),
+        "status": STATUS_POSTED,
+
+        "lines": enriched_lines,
+
+        "totals": {
+            **totals,
+            "currency_code": payload.get("currency_code", "EUR")
+        },
+
+        "reversal_info": {
+            "is_reversal": False,
+            "reversed_by": None,
+            "reversal_entry_id": None,
+            "reversal_date": None
+        },
+
+        "metadata": {
+            "created_by": payload.get("user_id", "system"),
+            "created_at": _iso(),
+            "posted_by": payload.get("user_id", "system"),
+            "posted_at": _iso(),
+            "version": 1
+        },
+
+        "attachments": payload.get("attachments", []),
+        "tags": payload.get("tags", []),
+        "custom_fields": payload.get("custom_fields", {})
+    }
+
+    return record
+
+def update_account_balance(org_id, account_code, account, debit_amount, credit_amount, entry_id, entry_date, period):
+    """Update account balance after posting journal entry"""
+    # Read current balance (or create if doesn't exist)
+    balance_key = f"transactions/account-balances/{org_id}/{account_code}.json"
+    balance_data, etag = _get_json_with_etag(balance_key)
+
+    if not balance_data:
+        # Create new balance record
+        balance_data = {
+            "account_code": account_code,
+            "account_id": account["account_id"],
+            "organization_id": org_id,
+            "account_name": account["account_name"],
+            "account_type": account["account_type"],
+            "normal_balance": account["normal_balance"],
+            "balance": {
+                "debit_total": 0.0,
+                "credit_total": 0.0,
+                "net_balance": 0.0,
+                "last_updated": _iso(),
+                "last_entry_id": None
+            },
+            "period_balances": {},
+            "metadata": {
+                "last_updated": _iso(),
+                "version": 0
+            }
+        }
+        etag = None
+
+    # Update totals
+    balance_data["balance"]["debit_total"] += debit_amount
+    balance_data["balance"]["credit_total"] += credit_amount
+
+    # Calculate net balance based on normal balance
+    if balance_data["normal_balance"] == "Debit":
+        # Asset, Expense: net = debit - credit
+        net_balance = balance_data["balance"]["debit_total"] - balance_data["balance"]["credit_total"]
+    else:
+        # Liability, Equity, Revenue: net = credit - debit
+        net_balance = balance_data["balance"]["credit_total"] - balance_data["balance"]["debit_total"]
+
+    balance_data["balance"]["net_balance"] = net_balance
+    balance_data["balance"]["last_updated"] = _iso()
+    balance_data["balance"]["last_entry_id"] = entry_id
+
+    # Update period balance
+    if period not in balance_data["period_balances"]:
+        balance_data["period_balances"][period] = {
+            "opening_balance": net_balance - debit_amount + credit_amount,
+            "period_debits": 0.0,
+            "period_credits": 0.0,
+            "closing_balance": 0.0
+        }
+
+    balance_data["period_balances"][period]["period_debits"] += debit_amount
+    balance_data["period_balances"][period]["period_credits"] += credit_amount
+    balance_data["period_balances"][period]["closing_balance"] = net_balance
+
+    # Update metadata
+    balance_data["metadata"]["last_updated"] = _iso()
+    balance_data["metadata"]["version"] += 1
+
+    # Write back with optimistic locking if updating existing
+    if etag:
+        try:
+            _put_json_with_etag(balance_key, balance_data, etag)
+        except ValueError:
+            # Retry once on conflict
+            return update_account_balance(org_id, account_code, account, debit_amount, credit_amount, entry_id, entry_date, period)
+    else:
+        _put_json(balance_key, balance_data)
+
+    # Also update the balance in master-data/accounts
+    account_key = f"master-data/accounts/{org_id}/{account_code}.json"
+    account_data, account_etag = _get_json_with_etag(account_key)
+    if account_data:
+        account_data["balance"] = balance_data["balance"]
+        account_data["metadata"]["updated_at"] = _iso()
+        account_data["metadata"]["version"] += 1
+        try:
+            _put_json_with_etag(account_key, account_data, account_etag)
+        except ValueError:
+            pass  # If conflict, balance will be updated on next entry
+
+    return net_balance
+
+def create_indexes(org_id, entry_id, entry_date, status, lines):
+    """Create index files for fast lookups"""
+    yyyy, mm, dd = entry_date.split("-")
+
+    # Index by status
+    status_index_key = f"indexes/journal-entries-by-status/{org_id}/{status}/{entry_id}.json"
+    _put_json(status_index_key, {"journal_entry_id": entry_id, "entry_date": entry_date})
+
+    # Index by account (for each account touched)
+    for line in lines:
+        account_code = line["account_code"]
+        account_index_key = f"indexes/journal-entries-by-account/{org_id}/{account_code}/{yyyy}/{mm}/{entry_id}.json"
+        _put_json(account_index_key, {"journal_entry_id": entry_id, "entry_date": entry_date})
+
+def create_audit_log(org_id, entry_id, entry_date, user_id):
+    """Create audit log entry"""
+    yyyy, mm, dd = entry_date.split("-")
+
+    audit_data = {
+        "event_type": "JournalEntryPosted",
+        "timestamp": _iso(),
+        "organization_id": org_id,
+        "journal_entry_id": entry_id,
+        "entry_date": entry_date,
+        "user_id": user_id,
+        "event_id": str(uuid.uuid4())[:8]
+    }
+
+    audit_key = f"audit-logs/{yyyy}/{mm}/{dd}/JournalEntryPosted/{org_id}/{audit_data['event_id']}.json"
+    _put_json(audit_key, audit_data)
+
+def lambda_handler(event, context):
+    """
+    Create and post journal entry with balance updates
+
+    Expected input:
+    {
+        "organization_id": "org-c3ba6548",
+        "entry_date": "2025-10-27",
+        "description": "Invoice #INV-001 - Payment",
+        "reference_number": "INV-001",
+        "lines": [
+            {"account_code": "1000", "debit": 1000.00, "credit": 0.00},
+            {"account_code": "1100", "debit": 0.00, "credit": 1000.00}
+        ],
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            raise ValueError("Invalid input format: Expected string or dict")
+
+        # Validate required fields
+        valid, error = validate_required_fields(payload)
+        if not valid:
+            raise ValueError(f"Validation error: {error}")
+
+        org_id = payload["organization_id"]
+        entry_date = payload["entry_date"]
+        lines = payload["lines"]
+
+        # Validate lines
+        valid, error = validate_lines(lines)
+        if not valid:
+            raise ValueError(f"Line validation error: {error}")
+
+        # Calculate totals
+        totals = calculate_totals(lines)
+
+        # Validate balanced
+        if not totals["is_balanced"]:
+            difference = totals["total_debit"] - totals["total_credit"]
+            raise ValueError(
+                f"Journal entry is not balanced. "
+                f"Debit: {totals['total_debit']}, Credit: {totals['total_credit']}, "
+                f"Difference: {difference}"
+            )
+
+        # Enrich lines with account details (also validates accounts exist)
+        # ValueError raised by get_account() if account not found or inactive
+        enriched_lines, accounts_cache = enrich_lines_with_account_details(org_id, lines)
+
+        # Generate entry ID
+        entry_id = f"je-{str(uuid.uuid4())[:12]}"
+
+        # Create journal entry record
+        je_record = create_journal_entry_record(payload, entry_id, enriched_lines, totals)
+
+        # Write journal entry to S3
+        yyyy, mm, dd = entry_date.split("-")
+        je_key = f"transactions/journal-entries/{org_id}/{yyyy}/{mm}/{dd}/{entry_id}.json"
+        _put_json(je_key, je_record)
+
+        # Update account balances for each line
+        accounts_updated = []
+        updated_balances = {}
+
+        for line in enriched_lines:
+            account_code = line["account_code"]
+            account = accounts_cache[account_code]
+            debit = line["debit"]
+            credit = line["credit"]
+            period = _period_from_date(entry_date)
+
+            new_balance = update_account_balance(
+                org_id, account_code, account, debit, credit,
+                entry_id, entry_date, period
+            )
+
+            accounts_updated.append(account_code)
+            updated_balances[account_code] = new_balance
+
+        # Create indexes
+        create_indexes(org_id, entry_id, entry_date, STATUS_POSTED, enriched_lines)
+
+        # Create audit log
+        user_id = payload.get("user_id", "system")
+        create_audit_log(org_id, entry_id, entry_date, user_id)
+
+        # Success response
+        return {
+            "statusCode": 201,
+            "body": json.dumps({
+                "message": "Journal entry posted successfully",
+                "journal_entry_id": entry_id,
+                "status": STATUS_POSTED,
+                "entry_date": entry_date,
+                "posting_date": je_record["posting_date"],
+                "period": je_record["period"],
+                "total_debit": totals["total_debit"],
+                "total_credit": totals["total_credit"],
+                "is_balanced": True,
+                "accounts_updated": accounts_updated,
+                "updated_balances": updated_balances,
+                "s3_key": je_key
+            })
+        }
+
+    except ValueError as e:
+        # Validation errors - re-raise for Step Functions to catch
+        raise
+
+    except ClientError as e:
+        # AWS errors - re-raise for Step Functions to catch
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        raise RuntimeError(f"AWS Error ({error_code}): {error_msg}") from e
+
+    except Exception as e:
+        # Unexpected errors - re-raise for Step Functions to catch
+        raise RuntimeError(f"Internal server error: {str(e)}") from e

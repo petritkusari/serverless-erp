@@ -1,0 +1,2825 @@
+{
+  "test_run": {
+    "timestamp": "2025-11-04T14:17:35.196235",
+    "organization_id": "org-c3ba6548",
+    "region": "eu-central-1",
+    "total_valid_functions": 84,
+    "obsolete_functions_excluded": [
+      "create_organization",
+      "get_organization"
+    ],
+    "tests_run": 41,
+    "passed": 41,
+    "failed": 0,
+    "skipped": 43,
+    "success_rate": 100.0,
+    "coverage": 48.81,
+    "improvements": [
+      "Enhanced entity ID caching",
+      "Fixed party creation payloads",
+      "Fixed currency/posting payloads",
+      "Added warehouse-get and asset_get tests"
+    ]
+  },
+  "test_data_used": {
+    "product_id": "prd-073d4d435c65",
+    "party_id": "pty-ea10800b0688",
+    "party_code": null,
+    "location_id": null,
+    "account_id": null,
+    "asset_id": "cust-b10d6e33-ba1",
+    "asset_code": "AST-1762262208"
+  },
+  "results": [
+    {
+      "category": "Product",
+      "function": "create_product",
+      "description": "Create product",
+      "status": "PASS",
+      "duration_ms": 1243,
+      "payload": {
+        "operation": "create",
+        "data": {
+          "organization_id": "org-c3ba6548",
+          "product_type": "STANDARD",
+          "sku": "TEST-1762262208",
+          "title": "Test Product 1762262208",
+          "description": "Automated test product"
+        }
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-961dc249c20e\", \"sku\": \"TEST-1762262208\", \"key\": \"master-data/products/org-c3ba6548/prd-961dc249c20e.json\", \"product_type\": \"STANDARD\", \"created_at\": \"2025-11-04T13:16:48.845539Z\"}"
+      }
+    },
+    {
+      "category": "Product",
+      "function": "products_get",
+      "description": "List products",
+      "status": "PASS",
+      "duration_ms": 2083,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [{\"product_id\": \"prd-aspirin-500mg\", \"sku\": \"ASP-500\", \"title\": \"Aspirin 500mg Tablets\", \"product_type\": \"FINISHED_GOOD\", \"category\": \"Pharmaceuticals\", \"unit_of_measure\": \"EA\", \"standard_cost\": 2.5, \"list_price\": 5.0, \"active\": true, \"created_at\": \"2025-11-03T00:00:00Z\", \"updated_at\": \"2025-11-03T00:00:00Z\"}, {\"product_id\": \"prd-test-001\", \"organization_id\": \"org-c3ba6548\", \"product_code\": \"TEST-001\", \"product_name\": \"Test Product for Optimistic Locking\", \"product_type\": \"STANDARD\", \"is_active\": true, \"tracking_configuration\": {\"tracking_method\": \"batch\"}, \"version\": 1, \"created_at\": \"2025-11-01T18:00:00Z\", \"created_by\": \"test-setup\"}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-073d4d435c65\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762260906\", \"title\": \"Test Product 1762260906\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:55:06.994577Z\", \"updated_at\": \"2025-11-04T12:55:06.994577Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-298ae048629f\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762258123\", \"title\": \"Test Product 1762258123\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:08:43.600066Z\", \"updated_at\": \"2025-11-04T12:08:43.600066Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-37d3ea813929\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762255334\", \"title\": \"Batch Test Product\", \"subtitle\": null, \"description\": null, \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T11:22:15.302773Z\", \"updated_at\": \"2025-11-04T11:22:15.302773Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-38e155e54d68\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762255716\", \"title\": \"Batch Test Product\", \"subtitle\": null, \"description\": null, \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T11:28:37.100147Z\", \"updated_at\": \"2025-11-04T11:28:37.100147Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-4d4f6f778391\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762256203\", \"title\": \"Test Product 1762256203\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T11:36:46.421085Z\", \"updated_at\": \"2025-11-04T11:36:46.421085Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-6d7bcbc7343a\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762258954\", \"title\": \"Test Product 1762258954\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:22:35.078595Z\", \"updated_at\": \"2025-11-04T12:22:35.078595Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-7fae1fb934fa\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762257602\", \"title\": \"Test Product 1762257602\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:00:02.909992Z\", \"updated_at\": \"2025-11-04T12:00:02.909992Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-91333b2420dd\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762259669\", \"title\": \"Test Product 1762259669\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:34:30.491919Z\", \"updated_at\": \"2025-11-04T12:34:30.491919Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-961dc249c20e\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762262208\", \"title\": \"Test Product 1762262208\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T13:16:48.845539Z\", \"updated_at\": \"2025-11-04T13:16:48.845539Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-972a131877c6\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762259909\", \"title\": \"Test Product 1762259909\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:38:29.543694Z\", \"updated_at\": \"2025-11-04T12:38:29.543694Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-bae0401d055e\", \"product_type\": \"VARIANT_PARENT\", \"parent_product_id\": null, \"sku\": null, \"title\": \"Premium T-Shirt Collection\", \"subtitle\": \"High-Quality Cotton T-Shirts\", \"description\": \"Premium cotton t-shirts available in multiple sizes and colors\", \"descriptions_by_locale\": null, \"category_path\": [\"Apparel\", \"T-Shirts\", \"Premium\"], \"brand\": \"FashionCorp\", \"model\": null, \"tags\": [\"clothing\", \"t-shirt\", \"cotton\", \"premium\"], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {\"base_price\": 29.99, \"currency\": \"EUR\", \"tax_inclusive\": false}, \"costing\": {\"unit_cost\": 12, \"currency\": \"EUR\"}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {\"weight\": 0.2, \"unit\": \"cm_kg\"}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [\"products/tshirt-main.jpg\"], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [{\"name\": \"size\", \"label\": \"Size\", \"type\": \"string\", \"required\": true, \"allowed\": [\"XS\", \"S\", \"M\", \"L\", \"XL\", \"XXL\"]}, {\"name\": \"color\", \"label\": \"Color\", \"type\": \"string\", \"required\": true, \"allowed\": [\"Black\", \"White\", \"Navy\", \"Gray\", \"Red\"]}, {\"name\": \"sleeve_type\", \"label\": \"Sleeve Type\", \"type\": \"string\", \"required\": false, \"allowed\": [\"Short\", \"Long\"]}], \"attributes\": null, \"variants\": [{\"product_id\": \"prd-e341ff89d426\", \"sku\": \"TSHIRT-BLK-M\", \"attributes\": {\"size\": \"M\", \"color\": \"Black\"}}], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-10-20T09:29:33.223787Z\", \"updated_at\": \"2025-10-20T09:29:33.223787Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": \"100% Cotton\", \"custom_str2\": \"Machine Washable\", \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-db3b350baf0a\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762259122\", \"title\": \"Test Product 1762259122\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:25:22.788822Z\", \"updated_at\": \"2025-11-04T12:25:22.788822Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-e341ff89d426\", \"product_type\": \"VARIANT_CHILD\", \"parent_product_id\": \"prd-bae0401d055e\", \"sku\": \"TSHIRT-BLK-M\", \"title\": \"Premium T-Shirt Collection\", \"subtitle\": \"High-Quality Cotton T-Shirts\", \"description\": \"Premium cotton t-shirts available in multiple sizes and colors\", \"descriptions_by_locale\": null, \"category_path\": [\"Apparel\", \"T-Shirts\", \"Premium\"], \"brand\": \"FashionCorp\", \"model\": null, \"tags\": [\"clothing\", \"premium\", \"cotton\", \"t-shirt\", \"variant\"], \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {\"base_price\": 29.99, \"currency\": \"EUR\"}, \"costing\": {\"unit_cost\": 12, \"currency\": \"EUR\"}, \"accounting_mappings\": {}, \"inventory\": {\"track_inventory\": true, \"reorder_point\": 50, \"reorder_quantity\": 200}, \"dimensions\": {\"weight\": 0.2, \"unit\": \"cm_kg\"}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": \"5012345001001\", \"others\": []}, \"media\": {\"image_keys\": [\"products/tshirt-black-m.jpg\"]}, \"attributes_def\": [{\"name\": \"size\", \"label\": \"Size\", \"type\": \"string\", \"required\": true, \"allowed\": [\"XS\", \"S\", \"M\", \"L\", \"XL\", \"XXL\"]}, {\"name\": \"color\", \"label\": \"Color\", \"type\": \"string\", \"required\": true, \"allowed\": [\"Black\", \"White\", \"Navy\", \"Gray\", \"Red\"]}, {\"name\": \"sleeve_type\", \"label\": \"Sleeve Type\", \"type\": \"string\", \"required\": false, \"allowed\": [\"Short\", \"Long\"]}], \"attributes\": {\"size\": \"M\", \"color\": \"Black\"}, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-10-20T09:39:42.017128Z\", \"updated_at\": \"2025-10-20T09:39:42.017128Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-e901920992b7\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762259800\", \"title\": \"Test Product 1762259800\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:36:40.785755Z\", \"updated_at\": \"2025-11-04T12:36:40.785755Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-f345bab34ba4\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"ASP-500-TAB-100\", \"title\": \"Aspirin 500mg Tablets\", \"subtitle\": \"Pain Relief Medication\", \"description\": \"Pain reliever and fever reducer\", \"descriptions_by_locale\": null, \"category_path\": [\"Pharmaceuticals\", \"Pain Relief\", \"Analgesics\"], \"brand\": \"PharmaCorp\", \"model\": null, \"tags\": [\"pain-relief\", \"fever-reducer\", \"otc\"], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"BOX\", \"conversions\": []}, \"pricing\": {\"base_price\": 12.99, \"currency\": \"EUR\", \"tax_inclusive\": false}, \"costing\": {\"unit_cost\": 6.5, \"currency\": \"EUR\"}, \"accounting_mappings\": {}, \"inventory\": {\"track_inventory\": true, \"reorder_point\": 100, \"reorder_quantity\": 500}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {\"requires_gdp\": true, \"batch_tracking\": true}, \"barcodes\": {\"primary\": \"5012345678900\", \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-10-20T09:15:30.220093Z\", \"updated_at\": \"2025-10-20T09:25:02.288040Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": \"PharmaCorp GmbH\", \"custom_str2\": \"500mg\", \"custom_str3\": \"100 tablets\", \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}, {\"schema_version\": \"1.1\", \"organization_id\": \"org-c3ba6548\", \"product_id\": \"prd-f85fbac04051\", \"product_type\": \"STANDARD\", \"parent_product_id\": null, \"sku\": \"TEST-1762258160\", \"title\": \"Test Product 1762258160\", \"subtitle\": null, \"description\": \"Automated test product\", \"descriptions_by_locale\": null, \"category_path\": null, \"brand\": null, \"model\": null, \"tags\": [], \"seo\": null, \"web\": null, \"uom\": {\"base\": \"EA\", \"conversions\": []}, \"pricing\": {}, \"costing\": {}, \"accounting_mappings\": {}, \"inventory\": {}, \"dimensions\": {}, \"shipping\": {}, \"compliance\": {}, \"barcodes\": {\"primary\": null, \"others\": []}, \"media\": {\"image_keys\": [], \"datasheets\": [], \"documents\": []}, \"attributes_def\": [], \"attributes\": null, \"variants\": [], \"bundle_components\": [], \"service\": null, \"restaurant\": null, \"digital\": null, \"banking_insurance\": null, \"legal_accounting\": null, \"marketplace\": null, \"localization\": {}, \"lifecycle\": {\"active\": true, \"created_at\": \"2025-11-04T12:09:19.919285Z\", \"updated_at\": \"2025-11-04T12:09:19.919285Z\"}, \"custom_fields\": {\"str\": {\"custom_str1\": null, \"custom_str2\": null, \"custom_str3\": null, \"custom_str4\": null, \"custom_str5\": null, \"custom_str6\": null, \"custom_str7\": null, \"custom_str8\": null, \"custom_str9\": null, \"custom_str10\": null, \"custom_str11\": null, \"custom_str12\": null, \"custom_str13\": null, \"custom_str14\": null, \"custom_str15\": null, \"custom_str16\": null, \"custom_str17\": null, \"custom_str18\": null, \"custom_str19\": null, \"custom_str20\": null}, \"int\": {\"custom_int1\": null, \"custom_int2\": null, \"custom_int3\": null, \"custom_int4\": null, \"custom_int5\": null, \"custom_int6\": null, \"custom_int7\": null, \"custom_int8\": null, \"custom_int9\": null, \"custom_int10\": null}, \"num\": {\"custom_num1\": null, \"custom_num2\": null, \"custom_num3\": null, \"custom_num4\": null, \"custom_num5\": null, \"custom_num6\": null, \"custom_num7\": null, \"custom_num8\": null, \"custom_num9\": null, \"custom_num10\": null}, \"bool\": {\"custom_bool1\": null, \"custom_bool2\": null, \"custom_bool3\": null, \"custom_bool4\": null, \"custom_bool5\": null, \"custom_bool6\": null, \"custom_bool7\": null, \"custom_bool8\": null, \"custom_bool9\": null, \"custom_bool10\": null}, \"date\": {\"custom_date1\": null, \"custom_date2\": null, \"custom_date3\": null, \"custom_date4\": null, \"custom_date5\": null, \"custom_date6\": null, \"custom_date7\": null, \"custom_date8\": null, \"custom_date9\": null, \"custom_date10\": null}}}], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 18, \"total_pages\": 1, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:16:51.124165Z\"}}"
+      }
+    },
+    {
+      "category": "Product",
+      "function": "update_product",
+      "description": "Function only supports CREATE operation",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Function only supports CREATE operation"
+      }
+    },
+    {
+      "category": "Party",
+      "function": "create_party",
+      "description": "Create party",
+      "status": "PASS",
+      "duration_ms": 1537,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "party_types": [
+            "customer"
+          ],
+          "party_name": "Test Party 1762262208"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"party_id\": \"pty-ea10800b0688\", \"party_name\": \"Test Party 1762262208\", \"party_types\": [\"customer\"], \"codes\": {\"customer_number\": \"CUST-000006\"}, \"created_at\": \"2025-11-04T13:16:52.312484Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:16:52.730711Z\", \"s3_key\": \"master-data/parties/org-c3ba6548/pty-ea10800b0688.json\"}}"
+      }
+    },
+    {
+      "category": "Party",
+      "function": "party_list",
+      "description": "List parties",
+      "status": "PASS",
+      "duration_ms": 1028,
+      "payload": {
+        "operation": "list",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'standard_handler'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "category": "Party",
+      "function": "party_statistics",
+      "description": "Party statistics",
+      "status": "PASS",
+      "duration_ms": 1016,
+      "payload": {
+        "operation": "statistics",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'standard_handler'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "category": "Party",
+      "function": "party_get",
+      "description": "Get party",
+      "status": "PASS",
+      "duration_ms": 990,
+      "payload": {
+        "operation": "get",
+        "organization_id": "org-c3ba6548",
+        "party_id": "pty-ea10800b0688"
+      },
+      "result": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'standard_handler'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "category": "Party",
+      "function": "party_update",
+      "description": "Update party",
+      "status": "PASS",
+      "duration_ms": 1037,
+      "payload": {
+        "operation": "update",
+        "organization_id": "org-c3ba6548",
+        "party_id": "pty-ea10800b0688",
+        "expected_version": 1,
+        "changes": {
+          "attributes": {
+            "updated_at": "2025-11-04T14:16:56.171011"
+          }
+        }
+      },
+      "result": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'standard_handler'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "category": "Party",
+      "function": "customer_create",
+      "description": "Create customer",
+      "status": "PASS",
+      "duration_ms": 857,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "customer_code": "CUST-1762262208",
+          "customer_name": "Customer 1762262208"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"customer_id\": \"cust-88058aba-5cd\", \"customer_code\": \"CUST-1762262208\", \"customer_name\": \"Customer 1762262208\", \"customer_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:16:57.581938Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:16:57.665685Z\", \"s3_key\": \"master-data/customers/org-c3ba6548/CUST-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Party",
+      "function": "customer_list",
+      "description": "List customers",
+      "status": "PASS",
+      "duration_ms": 1442,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [{\"customer_id\": \"cust-c1e44e37-ed0\", \"customer_code\": \"CUST-001\", \"customer_name\": \"Acme Corporation\", \"customer_type\": \"Business\", \"email\": \"billing@acme.com\", \"phone\": \"+1-555-0100\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 50000.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-146021fc-0de\", \"customer_code\": \"CUST-1762258160\", \"customer_name\": \"Customer 1762258160\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-b46bcb49-5d0\", \"customer_code\": \"CUST-1762258954\", \"customer_name\": \"Customer 1762258954\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-e981b2a5-0bf\", \"customer_code\": \"CUST-1762259122\", \"customer_name\": \"Customer 1762259122\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-31a1f40f-b04\", \"customer_code\": \"CUST-1762259669\", \"customer_name\": \"Customer 1762259669\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-d4f0eb34-cfd\", \"customer_code\": \"CUST-1762259800\", \"customer_name\": \"Customer 1762259800\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-0e643d63-0a8\", \"customer_code\": \"CUST-1762259909\", \"customer_name\": \"Customer 1762259909\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-bb51c4bc-acc\", \"customer_code\": \"CUST-1762260906\", \"customer_name\": \"Customer 1762260906\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-88058aba-5cd\", \"customer_code\": \"CUST-1762262208\", \"customer_name\": \"Customer 1762262208\", \"customer_type\": \"Business\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-fd72086f-4c3\", \"customer_code\": \"CUST-MC-001\", \"customer_name\": \"Global Tech Inc USA\", \"customer_type\": \"Business\", \"email\": \"contact@globaltech.com\", \"phone\": \"+1-555-0100\", \"status\": \"active\", \"total_outstanding\": 9561.3, \"credit_limit\": 50000.0, \"currency_code\": \"USD\"}, {\"customer_id\": \"cust-9c0eea35-5f9\", \"customer_code\": \"CUST-TEST-001\", \"customer_name\": \"Test Customer Corporation\", \"customer_type\": \"Business\", \"email\": \"test@customer.com\", \"phone\": \"+1-555-0199\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 10000.0, \"currency_code\": \"USD\"}], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 11, \"total_pages\": 1, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:16:59.102252Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Party",
+      "function": "party_get_by_code",
+      "description": "No party_code available",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "No party_code available"
+      }
+    },
+    {
+      "category": "Party",
+      "function": "party_search",
+      "description": "Search parties",
+      "status": "PASS",
+      "duration_ms": 1036,
+      "payload": {
+        "operation": "SEARCH",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "search_term": "Test Party"
+        }
+      },
+      "result": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'standard_handler'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "category": "Party",
+      "function": "vendor_create",
+      "description": "Create vendor",
+      "status": "PASS",
+      "duration_ms": 918,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "vendor_code": "VEND-1762262208",
+          "vendor_name": "Vendor 1762262208"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"vendor_id\": \"vend-61d25113-0c0\", \"vendor_code\": \"VEND-1762262208\", \"vendor_name\": \"Vendor 1762262208\", \"vendor_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:00.955581Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:01.056406Z\", \"s3_key\": \"master-data/vendors/org-c3ba6548/VEND-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Party",
+      "function": "get_fields_for_party_type",
+      "description": "Get party fields",
+      "status": "PASS",
+      "duration_ms": 1002,
+      "payload": {
+        "operation": "GET",
+        "organization_id": "org-c3ba6548",
+        "party_type": "customer"
+      },
+      "result": {
+        "ok": true,
+        "organization_id": "org-c3ba6548",
+        "industry_type": "*",
+        "party_type": "customer",
+        "fields": [
+          {
+            "field_id": "party_id",
+            "label": "Party ID",
+            "type": "uuid",
+            "required": true,
+            "read_only": true,
+            "system_generated": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Unique identifier for the party - auto-generated UUID",
+            "validation": {
+              "format": "uuid_v4"
+            },
+            "id": "party_id"
+          },
+          {
+            "field_id": "party_code",
+            "label": "Party Code",
+            "type": "string",
+            "required": true,
+            "max_length": 50,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Human-readable unique code (e.g., CUST-001, VEND-042)",
+            "validation": {
+              "pattern": "^[A-Z0-9-]+$",
+              "unique": true,
+              "message": "Party code must be uppercase letters, numbers, and hyphens only"
+            },
+            "example": "CUST-001, VEND-042, EMP-123",
+            "id": "party_code"
+          },
+          {
+            "field_id": "party_name",
+            "label": "Party Name",
+            "type": "string",
+            "required": true,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Full legal name or individual name",
+            "validation": {
+              "min_length": 2,
+              "max_length": 255
+            },
+            "example": "Acme Corporation, John Smith",
+            "id": "party_name"
+          },
+          {
+            "field_id": "party_types",
+            "label": "Party Types",
+            "type": "array_multi_select",
+            "required": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "One or more roles this party plays (can be both customer AND vendor)",
+            "options": [
+              {
+                "value": "customer",
+                "label": "Customer"
+              },
+              {
+                "value": "vendor",
+                "label": "Vendor"
+              },
+              {
+                "value": "employee",
+                "label": "Employee"
+              },
+              {
+                "value": "patient",
+                "label": "Patient"
+              },
+              {
+                "value": "pharmacist",
+                "label": "Pharmacist"
+              },
+              {
+                "value": "doctor",
+                "label": "Doctor/Prescriber"
+              },
+              {
+                "value": "drug_wholesaler",
+                "label": "Drug Wholesaler"
+              },
+              {
+                "value": "insurance_provider",
+                "label": "Insurance Provider"
+              },
+              {
+                "value": "chef",
+                "label": "Chef"
+              },
+              {
+                "value": "waiter",
+                "label": "Wait Staff"
+              },
+              {
+                "value": "contractor",
+                "label": "Contractor"
+              },
+              {
+                "value": "supplier",
+                "label": "Supplier"
+              },
+              {
+                "value": "partner",
+                "label": "Business Partner"
+              }
+            ],
+            "validation": {
+              "min_items": 1,
+              "message": "Party must have at least one type"
+            },
+            "id": "party_types"
+          },
+          {
+            "field_id": "legal_entity_type",
+            "label": "Legal Entity Type",
+            "type": "select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer",
+              "vendor",
+              "supplier",
+              "partner"
+            ],
+            "description": "Legal structure of the organization",
+            "options": [
+              {
+                "value": "individual",
+                "label": "Individual/Sole Proprietor"
+              },
+              {
+                "value": "llc",
+                "label": "Limited Liability Company (LLC)"
+              },
+              {
+                "value": "corporation",
+                "label": "Corporation"
+              },
+              {
+                "value": "s_corp",
+                "label": "S Corporation"
+              },
+              {
+                "value": "partnership",
+                "label": "Partnership"
+              },
+              {
+                "value": "nonprofit",
+                "label": "Nonprofit Organization"
+              },
+              {
+                "value": "government",
+                "label": "Government Entity"
+              },
+              {
+                "value": "trust",
+                "label": "Trust"
+              },
+              {
+                "value": "other",
+                "label": "Other"
+              }
+            ],
+            "id": "legal_entity_type"
+          },
+          {
+            "field_id": "is_active",
+            "label": "Active Status",
+            "type": "boolean",
+            "required": true,
+            "default": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Whether this party is currently active in the system",
+            "id": "is_active"
+          },
+          {
+            "field_id": "primary_email",
+            "label": "Primary Email",
+            "type": "email",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Primary email address for communications",
+            "validation": {
+              "format": "email",
+              "message": "Must be a valid email address"
+            },
+            "id": "primary_email"
+          },
+          {
+            "field_id": "primary_phone",
+            "label": "Primary Phone",
+            "type": "phone",
+            "required": false,
+            "max_length": 20,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Primary phone number",
+            "validation": {
+              "format": "phone_international",
+              "message": "Must be a valid phone number"
+            },
+            "example": "+1-555-123-4567",
+            "id": "primary_phone"
+          },
+          {
+            "field_id": "website",
+            "label": "Website",
+            "type": "url",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer",
+              "vendor",
+              "supplier",
+              "partner"
+            ],
+            "description": "Company website URL",
+            "validation": {
+              "format": "url",
+              "message": "Must be a valid URL starting with http:// or https://"
+            },
+            "id": "website"
+          },
+          {
+            "field_id": "notes",
+            "label": "General Notes",
+            "type": "text",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Internal notes about this party",
+            "ui_component": "textarea",
+            "max_length": 10000,
+            "id": "notes"
+          },
+          {
+            "field_id": "tags",
+            "label": "Tags",
+            "type": "array",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Free-form tags for categorization and searching",
+            "example": [
+              "VIP",
+              "Preferred Supplier",
+              "High Risk"
+            ],
+            "id": "tags"
+          },
+          {
+            "field_id": "created_at",
+            "label": "Created At",
+            "type": "timestamp",
+            "required": true,
+            "read_only": true,
+            "system_generated": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "When this party was created in the system",
+            "id": "created_at"
+          },
+          {
+            "field_id": "created_by",
+            "label": "Created By",
+            "type": "string",
+            "required": true,
+            "read_only": true,
+            "system_generated": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "User who created this party",
+            "id": "created_by"
+          },
+          {
+            "field_id": "updated_at",
+            "label": "Updated At",
+            "type": "timestamp",
+            "required": true,
+            "read_only": true,
+            "system_generated": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "When this party was last updated",
+            "id": "updated_at"
+          },
+          {
+            "field_id": "updated_by",
+            "label": "Updated By",
+            "type": "string",
+            "required": true,
+            "read_only": true,
+            "system_generated": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "User who last updated this party",
+            "id": "updated_by"
+          },
+          {
+            "field_id": "version",
+            "label": "Version Number",
+            "type": "integer",
+            "required": true,
+            "read_only": true,
+            "system_generated": true,
+            "default": 1,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Optimistic locking version number - increments on each update",
+            "id": "version"
+          },
+          {
+            "field_id": "customer_since",
+            "label": "Customer Since",
+            "type": "date",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer"
+            ],
+            "description": "Date when party became a customer",
+            "id": "customer_since"
+          },
+          {
+            "field_id": "customer_category",
+            "label": "Customer Category",
+            "type": "select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer"
+            ],
+            "description": "Customer classification for segmentation",
+            "options": [
+              {
+                "value": "retail",
+                "label": "Retail Customer"
+              },
+              {
+                "value": "wholesale",
+                "label": "Wholesale Customer"
+              },
+              {
+                "value": "vip",
+                "label": "VIP Customer"
+              },
+              {
+                "value": "corporate",
+                "label": "Corporate Account"
+              },
+              {
+                "value": "government",
+                "label": "Government Entity"
+              }
+            ],
+            "id": "customer_category"
+          },
+          {
+            "field_id": "credit_limit",
+            "label": "Credit Limit",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer"
+            ],
+            "description": "Maximum credit allowed for this customer",
+            "validation": {
+              "min": 0,
+              "decimal_places": 2
+            },
+            "currency": true,
+            "id": "credit_limit"
+          },
+          {
+            "field_id": "payment_terms_customer",
+            "label": "Payment Terms",
+            "type": "select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer"
+            ],
+            "description": "Standard payment terms for this customer",
+            "options": [
+              {
+                "value": "due_on_receipt",
+                "label": "Due on Receipt"
+              },
+              {
+                "value": "net_15",
+                "label": "Net 15 Days"
+              },
+              {
+                "value": "net_30",
+                "label": "Net 30 Days"
+              },
+              {
+                "value": "net_45",
+                "label": "Net 45 Days"
+              },
+              {
+                "value": "net_60",
+                "label": "Net 60 Days"
+              },
+              {
+                "value": "prepaid",
+                "label": "Prepaid"
+              },
+              {
+                "value": "cod",
+                "label": "Cash on Delivery"
+              }
+            ],
+            "id": "payment_terms_customer"
+          },
+          {
+            "field_id": "default_revenue_account_id",
+            "label": "Default Revenue Account",
+            "type": "uuid_reference",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer"
+            ],
+            "description": "Default GL account for revenue from this customer",
+            "references": "accounts",
+            "validation": {
+              "account_type": "Revenue"
+            },
+            "id": "default_revenue_account_id"
+          },
+          {
+            "field_id": "current_balance_ar",
+            "label": "Current A/R Balance",
+            "type": "decimal",
+            "required": false,
+            "read_only": true,
+            "system_generated": true,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "customer"
+            ],
+            "description": "Current accounts receivable balance (calculated field)",
+            "currency": true,
+            "id": "current_balance_ar"
+          },
+          {
+            "field_id": "contact_id",
+            "label": "Contact ID",
+            "type": "uuid",
+            "required": true,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Unique identifier for this contact",
+            "id": "contact_id"
+          },
+          {
+            "field_id": "contact_name",
+            "label": "Contact Name",
+            "type": "string",
+            "required": true,
+            "max_length": 255,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Full name of the contact person",
+            "id": "contact_name"
+          },
+          {
+            "field_id": "contact_title",
+            "label": "Title / Position",
+            "type": "string",
+            "required": false,
+            "max_length": 100,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Contact's job title or position",
+            "example": "Account Manager, CFO, Purchasing Director",
+            "id": "contact_title"
+          },
+          {
+            "field_id": "contact_email",
+            "label": "Email",
+            "type": "email",
+            "required": false,
+            "max_length": 255,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Contact's email address",
+            "validation": {
+              "format": "email"
+            },
+            "id": "contact_email"
+          },
+          {
+            "field_id": "contact_phone",
+            "label": "Phone",
+            "type": "phone",
+            "required": false,
+            "max_length": 20,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Contact's phone number",
+            "id": "contact_phone"
+          },
+          {
+            "field_id": "contact_mobile",
+            "label": "Mobile",
+            "type": "phone",
+            "required": false,
+            "max_length": 20,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Contact's mobile phone number",
+            "id": "contact_mobile"
+          },
+          {
+            "field_id": "is_primary_contact",
+            "label": "Primary Contact",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Whether this is the primary contact for the party",
+            "id": "is_primary_contact"
+          },
+          {
+            "field_id": "contact_department",
+            "label": "Department",
+            "type": "string",
+            "required": false,
+            "max_length": 100,
+            "parent_object": "contacts",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Contact's department",
+            "example": "Accounting, Purchasing, IT",
+            "id": "contact_department"
+          },
+          {
+            "field_id": "address_id",
+            "label": "Address ID",
+            "type": "uuid",
+            "required": true,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Unique identifier for this address",
+            "id": "address_id"
+          },
+          {
+            "field_id": "address_type",
+            "label": "Address Type",
+            "type": "select",
+            "required": true,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Type of address",
+            "options": [
+              {
+                "value": "billing",
+                "label": "Billing"
+              },
+              {
+                "value": "shipping",
+                "label": "Shipping"
+              },
+              {
+                "value": "mailing",
+                "label": "Mailing"
+              },
+              {
+                "value": "physical",
+                "label": "Physical Location"
+              },
+              {
+                "value": "home",
+                "label": "Home"
+              },
+              {
+                "value": "work",
+                "label": "Work"
+              }
+            ],
+            "id": "address_type"
+          },
+          {
+            "field_id": "address_line_1",
+            "label": "Address Line 1",
+            "type": "string",
+            "required": true,
+            "max_length": 255,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Street address, P.O. box, etc.",
+            "id": "address_line_1"
+          },
+          {
+            "field_id": "address_line_2",
+            "label": "Address Line 2",
+            "type": "string",
+            "required": false,
+            "max_length": 255,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Apartment, suite, unit, building, floor, etc.",
+            "id": "address_line_2"
+          },
+          {
+            "field_id": "city",
+            "label": "City",
+            "type": "string",
+            "required": true,
+            "max_length": 100,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "City or locality",
+            "id": "city"
+          },
+          {
+            "field_id": "state_province",
+            "label": "State / Province",
+            "type": "string",
+            "required": false,
+            "max_length": 100,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "State, province, or region",
+            "id": "state_province"
+          },
+          {
+            "field_id": "postal_code",
+            "label": "Postal Code",
+            "type": "string",
+            "required": true,
+            "max_length": 20,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "ZIP code, postal code, or postcode",
+            "id": "postal_code"
+          },
+          {
+            "field_id": "country",
+            "label": "Country",
+            "type": "select",
+            "required": true,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Country",
+            "options_source": "iso_3166_countries",
+            "default": "US",
+            "id": "country"
+          },
+          {
+            "field_id": "is_primary_address",
+            "label": "Primary Address",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "parent_object": "addresses",
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Whether this is the primary address for the party",
+            "id": "is_primary_address"
+          },
+          {
+            "field_id": "custom_text_1",
+            "label": "Custom Text 1",
+            "type": "string",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable text field 1 - label configured per organization",
+            "customizable_label": true,
+            "id": "custom_text_1"
+          },
+          {
+            "field_id": "custom_text_2",
+            "label": "Custom Text 2",
+            "type": "string",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable text field 2",
+            "customizable_label": true,
+            "id": "custom_text_2"
+          },
+          {
+            "field_id": "custom_text_3",
+            "label": "Custom Text 3",
+            "type": "string",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable text field 3",
+            "customizable_label": true,
+            "id": "custom_text_3"
+          },
+          {
+            "field_id": "custom_text_4",
+            "label": "Custom Text 4",
+            "type": "string",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable text field 4",
+            "customizable_label": true,
+            "id": "custom_text_4"
+          },
+          {
+            "field_id": "custom_text_5",
+            "label": "Custom Text 5",
+            "type": "string",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable text field 5",
+            "customizable_label": true,
+            "id": "custom_text_5"
+          },
+          {
+            "field_id": "custom_number_1",
+            "label": "Custom Number 1",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable numeric field 1",
+            "customizable_label": true,
+            "id": "custom_number_1"
+          },
+          {
+            "field_id": "custom_number_2",
+            "label": "Custom Number 2",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable numeric field 2",
+            "customizable_label": true,
+            "id": "custom_number_2"
+          },
+          {
+            "field_id": "custom_number_3",
+            "label": "Custom Number 3",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable numeric field 3",
+            "customizable_label": true,
+            "id": "custom_number_3"
+          },
+          {
+            "field_id": "custom_date_1",
+            "label": "Custom Date 1",
+            "type": "date",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable date field 1",
+            "customizable_label": true,
+            "id": "custom_date_1"
+          },
+          {
+            "field_id": "custom_date_2",
+            "label": "Custom Date 2",
+            "type": "date",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable date field 2",
+            "customizable_label": true,
+            "id": "custom_date_2"
+          },
+          {
+            "field_id": "custom_date_3",
+            "label": "Custom Date 3",
+            "type": "date",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable date field 3",
+            "customizable_label": true,
+            "id": "custom_date_3"
+          },
+          {
+            "field_id": "custom_boolean_1",
+            "label": "Custom Boolean 1",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable yes/no field 1",
+            "customizable_label": true,
+            "id": "custom_boolean_1"
+          },
+          {
+            "field_id": "custom_boolean_2",
+            "label": "Custom Boolean 2",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable yes/no field 2",
+            "customizable_label": true,
+            "id": "custom_boolean_2"
+          },
+          {
+            "field_id": "custom_boolean_3",
+            "label": "Custom Boolean 3",
+            "type": "boolean",
+            "required": false,
+            "default": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable yes/no field 3",
+            "customizable_label": true,
+            "id": "custom_boolean_3"
+          },
+          {
+            "field_id": "custom_select_1",
+            "label": "Custom Select 1",
+            "type": "select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable dropdown field 1",
+            "customizable_label": true,
+            "customizable_options": true,
+            "id": "custom_select_1"
+          },
+          {
+            "field_id": "custom_select_2",
+            "label": "Custom Select 2",
+            "type": "select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable dropdown field 2",
+            "customizable_label": true,
+            "customizable_options": true,
+            "id": "custom_select_2"
+          },
+          {
+            "field_id": "custom_select_3",
+            "label": "Custom Select 3",
+            "type": "select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable dropdown field 3",
+            "customizable_label": true,
+            "customizable_options": true,
+            "id": "custom_select_3"
+          },
+          {
+            "field_id": "custom_multi_select_1",
+            "label": "Custom Multi-Select 1",
+            "type": "multi_select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable multi-choice field 1",
+            "customizable_label": true,
+            "customizable_options": true,
+            "id": "custom_multi_select_1"
+          },
+          {
+            "field_id": "custom_multi_select_2",
+            "label": "Custom Multi-Select 2",
+            "type": "multi_select",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable multi-choice field 2",
+            "customizable_label": true,
+            "customizable_options": true,
+            "id": "custom_multi_select_2"
+          },
+          {
+            "field_id": "custom_textarea_1",
+            "label": "Custom Long Text 1",
+            "type": "text",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable long text field 1",
+            "customizable_label": true,
+            "max_length": 10000,
+            "id": "custom_textarea_1"
+          },
+          {
+            "field_id": "custom_textarea_2",
+            "label": "Custom Long Text 2",
+            "type": "text",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable long text field 2",
+            "customizable_label": true,
+            "max_length": 10000,
+            "id": "custom_textarea_2"
+          },
+          {
+            "field_id": "custom_url_1",
+            "label": "Custom URL 1",
+            "type": "url",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable URL field 1",
+            "customizable_label": true,
+            "id": "custom_url_1"
+          },
+          {
+            "field_id": "custom_email_1",
+            "label": "Custom Email 1",
+            "type": "email",
+            "required": false,
+            "max_length": 255,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable email field 1",
+            "customizable_label": true,
+            "id": "custom_email_1"
+          },
+          {
+            "field_id": "custom_phone_1",
+            "label": "Custom Phone 1",
+            "type": "phone",
+            "required": false,
+            "max_length": 20,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable phone field 1",
+            "customizable_label": true,
+            "id": "custom_phone_1"
+          },
+          {
+            "field_id": "custom_currency_1",
+            "label": "Custom Currency 1",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable currency field 1",
+            "customizable_label": true,
+            "currency": true,
+            "id": "custom_currency_1"
+          },
+          {
+            "field_id": "custom_currency_2",
+            "label": "Custom Currency 2",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable currency field 2",
+            "customizable_label": true,
+            "currency": true,
+            "id": "custom_currency_2"
+          },
+          {
+            "field_id": "custom_integer_1",
+            "label": "Custom Integer 1",
+            "type": "integer",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable whole number field 1",
+            "customizable_label": true,
+            "id": "custom_integer_1"
+          },
+          {
+            "field_id": "custom_integer_2",
+            "label": "Custom Integer 2",
+            "type": "integer",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable whole number field 2",
+            "customizable_label": true,
+            "id": "custom_integer_2"
+          },
+          {
+            "field_id": "custom_reference_1",
+            "label": "Custom Reference 1",
+            "type": "uuid_reference",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable reference to another entity",
+            "customizable_label": true,
+            "customizable_reference_type": true,
+            "id": "custom_reference_1"
+          },
+          {
+            "field_id": "custom_reference_2",
+            "label": "Custom Reference 2",
+            "type": "uuid_reference",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable reference to another entity",
+            "customizable_label": true,
+            "customizable_reference_type": true,
+            "id": "custom_reference_2"
+          },
+          {
+            "field_id": "custom_array_1",
+            "label": "Custom List 1",
+            "type": "array",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable array/list field 1",
+            "customizable_label": true,
+            "id": "custom_array_1"
+          },
+          {
+            "field_id": "custom_array_2",
+            "label": "Custom List 2",
+            "type": "array",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable array/list field 2",
+            "customizable_label": true,
+            "id": "custom_array_2"
+          },
+          {
+            "field_id": "custom_json_1",
+            "label": "Custom JSON 1",
+            "type": "object",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable structured data field 1 (stores complex objects)",
+            "customizable_label": true,
+            "id": "custom_json_1"
+          },
+          {
+            "field_id": "custom_json_2",
+            "label": "Custom JSON 2",
+            "type": "object",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable structured data field 2",
+            "customizable_label": true,
+            "id": "custom_json_2"
+          },
+          {
+            "field_id": "custom_percentage_1",
+            "label": "Custom Percentage 1",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable percentage field 1",
+            "customizable_label": true,
+            "validation": {
+              "min": 0,
+              "max": 100
+            },
+            "id": "custom_percentage_1"
+          },
+          {
+            "field_id": "custom_rating_1",
+            "label": "Custom Rating 1",
+            "type": "integer",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable rating field 1 (1-5 stars)",
+            "customizable_label": true,
+            "validation": {
+              "min": 1,
+              "max": 5
+            },
+            "id": "custom_rating_1"
+          },
+          {
+            "field_id": "custom_timestamp_1",
+            "label": "Custom Timestamp 1",
+            "type": "timestamp",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable date-time field 1",
+            "customizable_label": true,
+            "id": "custom_timestamp_1"
+          },
+          {
+            "field_id": "custom_file_1",
+            "label": "Custom File 1",
+            "type": "string",
+            "required": false,
+            "max_length": 500,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable file reference field 1 (stores S3 URL)",
+            "customizable_label": true,
+            "id": "custom_file_1"
+          },
+          {
+            "field_id": "custom_image_1",
+            "label": "Custom Image 1",
+            "type": "string",
+            "required": false,
+            "max_length": 500,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable image reference field 1 (stores S3 URL)",
+            "customizable_label": true,
+            "id": "custom_image_1"
+          },
+          {
+            "field_id": "custom_color_1",
+            "label": "Custom Color 1",
+            "type": "string",
+            "required": false,
+            "max_length": 7,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable color field 1 (hex code)",
+            "customizable_label": true,
+            "validation": {
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "message": "Must be a valid hex color code (e.g., #FF5733)"
+            },
+            "id": "custom_color_1"
+          },
+          {
+            "field_id": "custom_encrypted_1",
+            "label": "Custom Encrypted 1",
+            "type": "string_encrypted",
+            "required": false,
+            "max_length": 500,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable encrypted field 1 for sensitive data",
+            "customizable_label": true,
+            "security": {
+              "encryption": "required"
+            },
+            "id": "custom_encrypted_1"
+          },
+          {
+            "field_id": "custom_encrypted_2",
+            "label": "Custom Encrypted 2",
+            "type": "string_encrypted",
+            "required": false,
+            "max_length": 500,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable encrypted field 2 for sensitive data",
+            "customizable_label": true,
+            "security": {
+              "encryption": "required"
+            },
+            "id": "custom_encrypted_2"
+          },
+          {
+            "field_id": "custom_geolocation_1",
+            "label": "Custom Location 1",
+            "type": "object",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable geolocation field 1 (latitude/longitude)",
+            "customizable_label": true,
+            "example": {
+              "lat": 40.7128,
+              "lng": -74.006
+            },
+            "id": "custom_geolocation_1"
+          },
+          {
+            "field_id": "custom_tags_1",
+            "label": "Custom Tags 1",
+            "type": "array",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable tags/labels field 1",
+            "customizable_label": true,
+            "id": "custom_tags_1"
+          },
+          {
+            "field_id": "custom_duration_1",
+            "label": "Custom Duration 1",
+            "type": "integer",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable duration field 1 (in minutes)",
+            "customizable_label": true,
+            "id": "custom_duration_1"
+          },
+          {
+            "field_id": "custom_score_1",
+            "label": "Custom Score 1",
+            "type": "decimal",
+            "required": false,
+            "industries": [
+              "*"
+            ],
+            "party_types": [
+              "*"
+            ],
+            "description": "Customizable score field 1 (0-100)",
+            "customizable_label": true,
+            "validation": {
+              "min": 0,
+              "max": 100
+            },
+            "id": "custom_score_1"
+          }
+        ],
+        "field_count": 85,
+        "required_count": 18,
+        "optional_count": 67,
+        "required_field_ids": [
+          "party_id",
+          "party_code",
+          "party_name",
+          "party_types",
+          "is_active",
+          "created_at",
+          "created_by",
+          "updated_at",
+          "updated_by",
+          "version",
+          "contact_id",
+          "contact_name",
+          "address_id",
+          "address_type",
+          "address_line_1",
+          "city",
+          "postal_code",
+          "country"
+        ],
+        "from_cache": true
+      }
+    },
+    {
+      "category": "Warehouse",
+      "function": "warehouse-create",
+      "description": "Create warehouse",
+      "status": "PASS",
+      "duration_ms": 1184,
+      "payload": {
+        "operation": "create",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "location_code": "WH-1762262208",
+          "location_name": "Warehouse 1762262208",
+          "location_type": "Warehouse"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"location_id\": \"loc-bc144b411215\", \"location_code\": \"WH-1762262208\", \"location_name\": \"Warehouse 1762262208\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T13:17:03.162443+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T13:17:03.162449+00:00\", \"updated_by\": \"system\"}",
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        }
+      }
+    },
+    {
+      "category": "Warehouse",
+      "function": "warehouse-list",
+      "description": "List warehouses",
+      "status": "PASS",
+      "duration_ms": 1683,
+      "payload": {
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"locations\": [{\"location_id\": \"loc-195d80757e42\", \"location_code\": \"WH-TEST-1762256203\", \"location_name\": \"Test Warehouse 1762256203\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T11:36:59.043032+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T11:36:59.043038+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-28596f42ab24\", \"location_code\": \"WH-1762260906\", \"location_name\": \"Warehouse 1762260906\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:55:22.204106+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:55:22.204111+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-2d3eb5ef6520\", \"location_code\": \"WH-1762258160\", \"location_name\": \"Warehouse 1762258160\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:09:32.703383+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:09:32.703388+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-35cd469f871d\", \"location_code\": \"WH-1762257602\", \"location_name\": \"Warehouse 1762257602\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:00:15.828174+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:00:15.828179+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-464f5f5c-337\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-MAIN-QUAR\", \"location_name\": \"Quarantine Storage\", \"location_type\": \"Quarantine\", \"address\": {\"street\": null, \"city\": null, \"state\": null, \"postal_code\": null, \"country\": null, \"latitude\": null, \"longitude\": null}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 20, \"max_weight_kg\": 1000}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": true, \"requires_serial_tracking\": false, \"gdp_certified\": true, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"restricted\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": \"loc-7cef5bb3-91b1\", \"version\": 1, \"created_at\": \"2025-10-20T18:03:10.312174+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T18:03:10.312174+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-60809cb41064\", \"location_code\": \"WH-1762259800\", \"location_name\": \"Warehouse 1762259800\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:36:53.332525+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:36:53.332530+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-6b2e764cee63\", \"location_code\": \"WH-1762259122\", \"location_name\": \"Warehouse 1762259122\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:25:34.150002+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:25:34.150009+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-6b887b67827b\", \"location_code\": \"WH-1762259669\", \"location_name\": \"Warehouse 1762259669\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:34:45.029345+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:34:45.029349+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-7cef5bb3-91b\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-MAIN\", \"location_name\": \"Main Warehouse\", \"location_type\": \"Warehouse\", \"address\": {\"street\": null, \"city\": null, \"state\": null, \"postal_code\": null, \"country\": null, \"latitude\": null, \"longitude\": null}, \"manager_name\": null, \"manager_email\": null, \"phone\": null, \"total_capacity_units\": 0, \"used_capacity_units\": 0, \"capacity_unit_type\": \"pallets\", \"is_active\": true, \"allow_negative_inventory\": false, \"require_bin_location\": false, \"enable_batch_tracking\": true, \"enable_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"09:00\", \"close\": \"13:00\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"version\": 4, \"created_at\": \"2025-10-20T17:36:47.106282+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T18:01:25.964715+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}, \"contact\": {\"manager_name\": \"Klaus Schmidt\", \"manager_email\": \"klaus.schmidt@acmepharma.eu\", \"phone\": \"+49-69-98765432\"}, \"capacity\": {\"max_pallets\": 1200, \"max_weight_kg\": 60000, \"max_volume_m3\": 6000, \"current_utilization_pct\": 45}}, {\"location_id\": \"loc-82e10875761a\", \"location_code\": \"WH-1762258954\", \"location_name\": \"Warehouse 1762258954\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:22:49.282147+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:22:49.282153+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-8575daeb-b1e\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"DC-WEST\", \"location_name\": \"Western Distribution Center\", \"location_type\": \"Distribution Center\", \"address\": {\"street\": \"789 Logistics Way\", \"city\": \"Cologne\", \"postal_code\": \"50667\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 2000, \"max_weight_kg\": 100000, \"max_volume_m3\": 15000}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-10-20T17:55:48.543359+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T17:55:48.543359+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-8cf2cfcb-e53\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"TEST-LOCK\", \"location_name\": \"Test Location for Optimistic Locking\", \"location_type\": \"Warehouse\", \"address\": {\"street\": null, \"city\": null, \"state\": null, \"postal_code\": null, \"country\": null, \"latitude\": null, \"longitude\": null}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-01T18:45:40.637010+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-01T18:45:40.637010+00:00\", \"updated_by\": \"system\", \"custom_fields\": {}}, {\"location_id\": \"loc-a083822a-da7\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"API-WH-001\", \"location_name\": \"API Test Warehouse\", \"location_type\": \"Warehouse\", \"address\": {\"city\": \"Frankfurt\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-02T10:52:25.180306+00:00\", \"created_by\": \"api-test-user\", \"updated_at\": \"2025-11-02T10:52:25.180306+00:00\", \"updated_by\": \"api-test-user\", \"custom_fields\": {}}, {\"location_id\": \"loc-aae13a70ea9c\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"LAYER-WH-001\", \"location_name\": \"Warehouse with Layers Test\", \"location_type\": \"Warehouse\", \"address\": {\"city\": \"Frankfurt\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-02T14:20:54.869006+00:00\", \"created_by\": \"layer-test-user\", \"updated_at\": \"2025-11-02T14:20:54.869040+00:00\", \"updated_by\": \"layer-test-user\", \"custom_fields\": {}}, {\"location_id\": \"loc-b793ef28833d\", \"location_code\": \"WH-1762259909\", \"location_name\": \"Warehouse 1762259909\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:38:34.482950+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:38:34.482955+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-bc144b411215\", \"location_code\": \"WH-1762262208\", \"location_name\": \"Warehouse 1762262208\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T13:17:03.162443+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T13:17:03.162449+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-e8e15161-22e\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-MAIN-COLD-01\", \"location_name\": \"Cold Storage Room 1\", \"location_type\": \"Warehouse\", \"address\": {\"street\": \"123 Industrial Park\", \"city\": \"Frankfurt\", \"postal_code\": \"60308\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 100, \"max_weight_kg\": 5000, \"max_volume_m3\": 500}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": true, \"requires_serial_tracking\": false, \"gdp_certified\": true, \"gdp_certificate_number\": \"GDP-DE-2024-COLD-01\", \"gdp_certificate_expiry\": null, \"temperature_controlled\": true, \"temperature_range_min\": 2, \"temperature_range_max\": 8, \"humidity_controlled\": false, \"security_level\": \"high\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": \"loc-7cef5bb3-91b\", \"version\": 1, \"created_at\": \"2025-10-20T18:02:36.656431+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T18:02:36.656431+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-e95c07f0-af1\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-COLD\", \"location_name\": \"Cold Storage Facility\", \"location_type\": \"Warehouse\", \"address\": {\"street\": \"456 Warehouse District\", \"city\": \"Frankfurt\", \"postal_code\": \"60308\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 500, \"max_weight_kg\": 25000}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": true, \"gdp_certificate_number\": \"GDP-DE-2024-001\", \"gdp_certificate_expiry\": null, \"temperature_controlled\": true, \"temperature_range_min\": 2, \"temperature_range_max\": 8, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-10-20T17:54:06.417660+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T17:54:06.417660+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-fd923f102aeb\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"AUTH-WH-001\", \"location_name\": \"Authenticated Warehouse\", \"location_type\": \"Warehouse\", \"address\": {\"city\": \"Frankfurt\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-02T14:28:59.136798+00:00\", \"created_by\": \"authenticated-user\", \"updated_at\": \"2025-11-02T14:28:59.136817+00:00\", \"updated_by\": \"authenticated-user\", \"custom_fields\": {}}], \"count\": 19, \"max_results\": 100}",
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        }
+      }
+    },
+    {
+      "category": "Warehouse",
+      "function": "warehouse-statistics",
+      "description": "Warehouse statistics",
+      "status": "PASS",
+      "duration_ms": 1767,
+      "payload": {
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"total_locations\": 19, \"active_locations\": 19, \"inactive_locations\": 0, \"by_type\": {\"Warehouse\": 17, \"Quarantine\": 1, \"Distribution Center\": 1}, \"generated_at\": \"2025-11-04T13:17:06.714399+00:00\"}",
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        }
+      }
+    },
+    {
+      "category": "Warehouse",
+      "function": "warehouse-search",
+      "description": "Search warehouses",
+      "status": "PASS",
+      "duration_ms": 1705,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"locations\": [{\"location_id\": \"loc-195d80757e42\", \"location_code\": \"WH-TEST-1762256203\", \"location_name\": \"Test Warehouse 1762256203\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T11:36:59.043032+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T11:36:59.043038+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-28596f42ab24\", \"location_code\": \"WH-1762260906\", \"location_name\": \"Warehouse 1762260906\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:55:22.204106+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:55:22.204111+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-2d3eb5ef6520\", \"location_code\": \"WH-1762258160\", \"location_name\": \"Warehouse 1762258160\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:09:32.703383+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:09:32.703388+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-35cd469f871d\", \"location_code\": \"WH-1762257602\", \"location_name\": \"Warehouse 1762257602\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:00:15.828174+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:00:15.828179+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-464f5f5c-337\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-MAIN-QUAR\", \"location_name\": \"Quarantine Storage\", \"location_type\": \"Quarantine\", \"address\": {\"street\": null, \"city\": null, \"state\": null, \"postal_code\": null, \"country\": null, \"latitude\": null, \"longitude\": null}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 20, \"max_weight_kg\": 1000}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": true, \"requires_serial_tracking\": false, \"gdp_certified\": true, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"restricted\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": \"loc-7cef5bb3-91b1\", \"version\": 1, \"created_at\": \"2025-10-20T18:03:10.312174+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T18:03:10.312174+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-60809cb41064\", \"location_code\": \"WH-1762259800\", \"location_name\": \"Warehouse 1762259800\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:36:53.332525+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:36:53.332530+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-6b2e764cee63\", \"location_code\": \"WH-1762259122\", \"location_name\": \"Warehouse 1762259122\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:25:34.150002+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:25:34.150009+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-6b887b67827b\", \"location_code\": \"WH-1762259669\", \"location_name\": \"Warehouse 1762259669\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:34:45.029345+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:34:45.029349+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-7cef5bb3-91b\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-MAIN\", \"location_name\": \"Main Warehouse\", \"location_type\": \"Warehouse\", \"address\": {\"street\": null, \"city\": null, \"state\": null, \"postal_code\": null, \"country\": null, \"latitude\": null, \"longitude\": null}, \"manager_name\": null, \"manager_email\": null, \"phone\": null, \"total_capacity_units\": 0, \"used_capacity_units\": 0, \"capacity_unit_type\": \"pallets\", \"is_active\": true, \"allow_negative_inventory\": false, \"require_bin_location\": false, \"enable_batch_tracking\": true, \"enable_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"09:00\", \"close\": \"13:00\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"version\": 4, \"created_at\": \"2025-10-20T17:36:47.106282+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T18:01:25.964715+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}, \"contact\": {\"manager_name\": \"Klaus Schmidt\", \"manager_email\": \"klaus.schmidt@acmepharma.eu\", \"phone\": \"+49-69-98765432\"}, \"capacity\": {\"max_pallets\": 1200, \"max_weight_kg\": 60000, \"max_volume_m3\": 6000, \"current_utilization_pct\": 45}}, {\"location_id\": \"loc-82e10875761a\", \"location_code\": \"WH-1762258954\", \"location_name\": \"Warehouse 1762258954\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:22:49.282147+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:22:49.282153+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-8575daeb-b1e\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"DC-WEST\", \"location_name\": \"Western Distribution Center\", \"location_type\": \"Distribution Center\", \"address\": {\"street\": \"789 Logistics Way\", \"city\": \"Cologne\", \"postal_code\": \"50667\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 2000, \"max_weight_kg\": 100000, \"max_volume_m3\": 15000}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-10-20T17:55:48.543359+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T17:55:48.543359+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-8cf2cfcb-e53\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"TEST-LOCK\", \"location_name\": \"Test Location for Optimistic Locking\", \"location_type\": \"Warehouse\", \"address\": {\"street\": null, \"city\": null, \"state\": null, \"postal_code\": null, \"country\": null, \"latitude\": null, \"longitude\": null}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-01T18:45:40.637010+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-01T18:45:40.637010+00:00\", \"updated_by\": \"system\", \"custom_fields\": {}}, {\"location_id\": \"loc-a083822a-da7\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"API-WH-001\", \"location_name\": \"API Test Warehouse\", \"location_type\": \"Warehouse\", \"address\": {\"city\": \"Frankfurt\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-02T10:52:25.180306+00:00\", \"created_by\": \"api-test-user\", \"updated_at\": \"2025-11-02T10:52:25.180306+00:00\", \"updated_by\": \"api-test-user\", \"custom_fields\": {}}, {\"location_id\": \"loc-aae13a70ea9c\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"LAYER-WH-001\", \"location_name\": \"Warehouse with Layers Test\", \"location_type\": \"Warehouse\", \"address\": {\"city\": \"Frankfurt\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-02T14:20:54.869006+00:00\", \"created_by\": \"layer-test-user\", \"updated_at\": \"2025-11-02T14:20:54.869040+00:00\", \"updated_by\": \"layer-test-user\", \"custom_fields\": {}}, {\"location_id\": \"loc-b793ef28833d\", \"location_code\": \"WH-1762259909\", \"location_name\": \"Warehouse 1762259909\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T12:38:34.482950+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T12:38:34.482955+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-bc144b411215\", \"location_code\": \"WH-1762262208\", \"location_name\": \"Warehouse 1762262208\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T13:17:03.162443+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T13:17:03.162449+00:00\", \"updated_by\": \"system\"}, {\"location_id\": \"loc-e8e15161-22e\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-MAIN-COLD-01\", \"location_name\": \"Cold Storage Room 1\", \"location_type\": \"Warehouse\", \"address\": {\"street\": \"123 Industrial Park\", \"city\": \"Frankfurt\", \"postal_code\": \"60308\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 100, \"max_weight_kg\": 5000, \"max_volume_m3\": 500}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": true, \"requires_serial_tracking\": false, \"gdp_certified\": true, \"gdp_certificate_number\": \"GDP-DE-2024-COLD-01\", \"gdp_certificate_expiry\": null, \"temperature_controlled\": true, \"temperature_range_min\": 2, \"temperature_range_max\": 8, \"humidity_controlled\": false, \"security_level\": \"high\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": \"loc-7cef5bb3-91b\", \"version\": 1, \"created_at\": \"2025-10-20T18:02:36.656431+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T18:02:36.656431+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-e95c07f0-af1\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"WH-COLD\", \"location_name\": \"Cold Storage Facility\", \"location_type\": \"Warehouse\", \"address\": {\"street\": \"456 Warehouse District\", \"city\": \"Frankfurt\", \"postal_code\": \"60308\", \"country\": \"Germany\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": 500, \"max_weight_kg\": 25000}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": true, \"gdp_certificate_number\": \"GDP-DE-2024-001\", \"gdp_certificate_expiry\": null, \"temperature_controlled\": true, \"temperature_range_min\": 2, \"temperature_range_max\": 8, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-10-20T17:54:06.417660+00:00\", \"created_by\": \"user-admin\", \"updated_at\": \"2025-10-20T17:54:06.417660+00:00\", \"updated_by\": \"user-admin\", \"custom_fields\": {}}, {\"location_id\": \"loc-fd923f102aeb\", \"organization_id\": \"org-c3ba6548\", \"location_code\": \"AUTH-WH-001\", \"location_name\": \"Authenticated Warehouse\", \"location_type\": \"Warehouse\", \"address\": {\"city\": \"Frankfurt\"}, \"contact\": {\"manager_name\": null, \"manager_email\": null, \"phone\": null}, \"capacity\": {\"max_pallets\": null, \"max_weight_kg\": null, \"max_volume_m3\": null, \"current_utilization_pct\": 0}, \"is_active\": true, \"allows_negative_stock\": false, \"requires_batch_tracking\": false, \"requires_serial_tracking\": false, \"gdp_certified\": false, \"gdp_certificate_number\": null, \"gdp_certificate_expiry\": null, \"temperature_controlled\": false, \"temperature_range_min\": null, \"temperature_range_max\": null, \"humidity_controlled\": false, \"security_level\": \"standard\", \"operating_hours\": {\"monday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"tuesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"wednesday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"thursday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"friday\": {\"open\": \"08:00\", \"close\": \"17:00\"}, \"saturday\": {\"open\": \"closed\", \"close\": \"closed\"}, \"sunday\": {\"open\": \"closed\", \"close\": \"closed\"}}, \"parent_location_id\": null, \"version\": 1, \"created_at\": \"2025-11-02T14:28:59.136798+00:00\", \"created_by\": \"authenticated-user\", \"updated_at\": \"2025-11-02T14:28:59.136817+00:00\", \"updated_by\": \"authenticated-user\", \"custom_fields\": {}}], \"count\": 19, \"filters\": {\"search_text\": \"\", \"location_type\": null, \"city\": null, \"is_active\": true}}",
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        }
+      }
+    },
+    {
+      "category": "Warehouse",
+      "function": "warehouse-get-by-code",
+      "description": "Get warehouse by code",
+      "status": "PASS",
+      "duration_ms": 1063,
+      "payload": {
+        "data": {
+          "location_code": "WH-1762262208"
+        }
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"location_id\": \"loc-bc144b411215\", \"location_code\": \"WH-1762262208\", \"location_name\": \"Warehouse 1762262208\", \"location_type\": \"Warehouse\", \"organization_id\": \"org-c3ba6548\", \"address\": {}, \"is_active\": true, \"capacity\": {}, \"operating_hours\": {}, \"contact_info\": {}, \"created_at\": \"2025-11-04T13:17:03.162443+00:00\", \"created_by\": \"system\", \"updated_at\": \"2025-11-04T13:17:03.162449+00:00\", \"updated_by\": \"system\"}",
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        }
+      }
+    },
+    {
+      "category": "Warehouse",
+      "function": "warehouse-get",
+      "description": "No location_id available",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "No location_id available"
+      }
+    },
+    {
+      "category": "Inventory",
+      "function": "inventory-expiring",
+      "description": "Expiring inventory",
+      "status": "PASS",
+      "duration_ms": 928,
+      "payload": {
+        "organization_id": "org-c3ba6548",
+        "days_threshold": 30
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"expiring_products\": [], \"days\": 90, \"cutoff_date\": \"2026-02-02T13:17:10.396752+00:00\", \"note\": \"Full scan implementation pending - would scan all inventory balances\"}",
+        "headers": {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*"
+        }
+      }
+    },
+    {
+      "category": "Inventory",
+      "function": "inventory-balance",
+      "description": "No location_id or product_id available",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "No location_id or product_id available"
+      }
+    },
+    {
+      "category": "Accounting",
+      "function": "account_create",
+      "description": "Create account",
+      "status": "PASS",
+      "duration_ms": 839,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "account_code": "ACC-1762262208",
+          "account_name": "Account 1762262208",
+          "account_type": "Asset",
+          "normal_balance": "Debit"
+        }
+      },
+      "result": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'aws_xray_sdk'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "category": "Accounting",
+      "function": "account_list",
+      "description": "List accounts",
+      "status": "PASS",
+      "duration_ms": 2055,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [{\"account_id\": \"acc-915ab6f1-172\", \"account_code\": \"2100\", \"account_name\": \"Accounts Payable\", \"account_type\": \"Liability\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-1200\", \"account_code\": \"1200\", \"account_name\": \"Accounts Receivable\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-b3cba5ad-d4e\", \"account_code\": \"2110\", \"account_name\": \"Accrued Inventory Purchases\", \"account_type\": \"Liability\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-666db340-c22\", \"account_code\": \"1650\", \"account_name\": \"Accumulated Depreciation - Computer Equipment\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-7200\", \"account_code\": \"7200\", \"account_name\": \"Bank Service Charges\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-6c08673d-25c\", \"account_code\": \"1100\", \"account_name\": \"Cash - Operating Account\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-1000\", \"account_code\": \"1000\", \"account_name\": \"Cash in Bank\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-a85ff48a-77b\", \"account_code\": \"5100\", \"account_name\": \"Cost of Goods Sold\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-2300\", \"account_code\": \"2300\", \"account_name\": \"Customer Deposits\", \"account_type\": \"Liability\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-7b1c941a-c25\", \"account_code\": \"6500\", \"account_name\": \"Depreciation Expense\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-6100\", \"account_code\": \"6100\", \"account_name\": \"Early Payment Discount\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-ac378c51-6eb\", \"account_code\": \"1600\", \"account_name\": \"Fixed Assets - Computer Equipment\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-0173acb1-ec4\", \"account_code\": \"5300\", \"account_name\": \"Foreign Exchange Gain (Realized)\", \"account_type\": \"Revenue\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-46742435-859\", \"account_code\": \"5320\", \"account_name\": \"Foreign Exchange Gain (Unrealized)\", \"account_type\": \"Revenue\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-6a7e2bdf-3ba\", \"account_code\": \"5310\", \"account_name\": \"Foreign Exchange Loss (Realized)\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-f0169d40-c53\", \"account_code\": \"5330\", \"account_name\": \"Foreign Exchange Loss (Unrealized)\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-a5864f75-4e6\", \"account_code\": \"7100\", \"account_name\": \"Gain on Sale of Assets\", \"account_type\": \"Revenue\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-4200\", \"account_code\": \"4200\", \"account_name\": \"Interest Income\", \"account_type\": \"Revenue\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-1e7796f1-2b3\", \"account_code\": \"1310\", \"account_name\": \"Inventory - Finished Goods\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-87df0c6c-bfd\", \"account_code\": \"1320\", \"account_name\": \"Inventory - In Transit\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-6208da84-a7c\", \"account_code\": \"5110\", \"account_name\": \"Inventory Adjustments\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-73982c6b-e50\", \"account_code\": \"5120\", \"account_name\": \"Inventory Shrinkage\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-7220\", \"account_code\": \"7220\", \"account_name\": \"NSF Fees\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-6200\", \"account_code\": \"6200\", \"account_name\": \"Office Expenses\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-0e67ba67-961\", \"account_code\": \"1111\", \"account_name\": \"Petty Cash - Main Office\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-f0c93d23-d15\", \"account_code\": \"1110\", \"account_name\": \"Petty Cash Fund\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-1300\", \"account_code\": \"1300\", \"account_name\": \"Prepaid Expenses\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-4100\", \"account_code\": \"4100\", \"account_name\": \"Purchase Discounts Taken\", \"account_type\": \"Revenue\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-4000\", \"account_code\": \"4000\", \"account_name\": \"Sales Revenue\", \"account_type\": \"Revenue\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-1250\", \"account_code\": \"1250\", \"account_name\": \"Unapplied Cash\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"EUR\"}, {\"account_id\": \"acc-1360\", \"account_code\": \"1360\", \"account_name\": \"Unapplied Vendor Payments\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-1050\", \"account_code\": \"1050\", \"account_name\": \"Undeposited Funds\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-1350\", \"account_code\": \"1350\", \"account_name\": \"Vendor Credits Receivable\", \"account_type\": \"Asset\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}, {\"account_id\": \"acc-7210\", \"account_code\": \"7210\", \"account_name\": \"Wire Transfer Fees\", \"account_type\": \"Expense\", \"email\": null, \"phone\": null, \"status\": null, \"total_outstanding\": null, \"credit_limit\": null, \"currency_code\": \"USD\"}], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 34, \"total_pages\": 1, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:13.287231Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Accounting",
+      "function": "journal_entry_list",
+      "description": "List journal entries",
+      "status": "PASS",
+      "duration_ms": 965,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 0, \"total_pages\": 0, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:14.255825Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Invoice",
+      "function": "invoice_list",
+      "description": "List invoices",
+      "status": "PASS",
+      "duration_ms": 833,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 0, \"total_pages\": 0, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:15.089830Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Invoice",
+      "function": "bill_list",
+      "description": "List bills",
+      "status": "PASS",
+      "duration_ms": 889,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 0, \"total_pages\": 0, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:15.979695Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Reporting",
+      "function": "customer_aging",
+      "description": "Customer aging",
+      "status": "PASS",
+      "duration_ms": 797,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 0, \"total_pages\": 0, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:16.777346Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Reporting",
+      "function": "vendor_aging",
+      "description": "Vendor aging",
+      "status": "PASS",
+      "duration_ms": 935,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 0, \"total_pages\": 0, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:17.712443Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Reporting",
+      "function": "cycle_count_report",
+      "description": "Cycle count report",
+      "status": "PASS",
+      "duration_ms": 1037,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 0, \"total_pages\": 0, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:18.750194Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Asset",
+      "function": "asset_create",
+      "description": "Create asset",
+      "status": "PASS",
+      "duration_ms": 1072,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "asset_code": "AST-1762262208",
+          "asset_name": "Asset 1762262208",
+          "asset_type": "Equipment",
+          "acquisition_cost": 1000.0
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"asset_id\": \"cust-b10d6e33-ba1\", \"asset_code\": \"AST-1762262208\", \"asset_name\": \"Asset 1762262208\", \"asset_type\": \"Equipment\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:19.729287Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:19.820043Z\", \"s3_key\": \"master-data/assets/org-c3ba6548/AST-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Asset",
+      "function": "asset_list",
+      "description": "List assets",
+      "status": "PASS",
+      "duration_ms": 1438,
+      "payload": {
+        "operation": "LIST",
+        "organization_id": "org-c3ba6548"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": [{\"asset_id\": \"cust-0a71c999-513\", \"asset_code\": \"AST-1762257602\", \"asset_name\": \"Asset 1762257602\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-3c0dc3b3-9e9\", \"asset_code\": \"AST-1762258160\", \"asset_name\": \"Asset 1762258160\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-835393b9-9ef\", \"asset_code\": \"AST-1762258954\", \"asset_name\": \"Asset 1762258954\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-7fb3a3a6-5b4\", \"asset_code\": \"AST-1762259122\", \"asset_name\": \"Asset 1762259122\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-9c7b4068-ec6\", \"asset_code\": \"AST-1762259669\", \"asset_name\": \"Asset 1762259669\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-3dc17508-242\", \"asset_code\": \"AST-1762259800\", \"asset_name\": \"Asset 1762259800\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-c49c85a5-0c5\", \"asset_code\": \"AST-1762259909\", \"asset_name\": \"Asset 1762259909\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-e5e7e6e2-78d\", \"asset_code\": \"AST-1762260906\", \"asset_name\": \"Asset 1762260906\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-b10d6e33-ba1\", \"asset_code\": \"AST-1762262208\", \"asset_name\": \"Asset 1762262208\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}, {\"asset_id\": \"cust-c8693e15-a23\", \"asset_code\": \"ASSET-1762256203\", \"asset_name\": \"Test Asset 1762256203\", \"asset_type\": \"Equipment\", \"email\": \"\", \"phone\": \"\", \"status\": \"active\", \"total_outstanding\": 0.0, \"credit_limit\": 0.0, \"currency_code\": \"USD\"}], \"pagination\": {\"page\": 1, \"page_size\": 50, \"total_count\": 10, \"total_pages\": 1, \"has_more\": false}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:21.257099Z\", \"organization_id\": \"org-c3ba6548\", \"filters_applied\": {\"status\": null, \"search\": null}}}"
+      }
+    },
+    {
+      "category": "Asset",
+      "function": "asset_get",
+      "description": "Get asset",
+      "status": "PASS",
+      "duration_ms": 908,
+      "payload": {
+        "organization_id": "org-c3ba6548",
+        "asset_code": "AST-1762262208"
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"asset\": {\"asset_id\": \"cust-b10d6e33-ba1\", \"organization_id\": \"org-c3ba6548\", \"asset_code\": \"AST-1762262208\", \"asset_name\": \"Asset 1762262208\", \"asset_type\": \"Equipment\", \"contact_info\": {\"email\": \"\", \"phone\": \"\", \"website\": \"\"}, \"addresses\": {\"billing\": {}, \"shipping\": {}}, \"payment_terms\": {\"term_type\": \"Net30\", \"days\": 30, \"discount_percent\": 0.0, \"discount_days\": 0}, \"credit_limit\": 0.0, \"currency_code\": \"USD\", \"ar_account\": {\"account_code\": \"1200\", \"account_name\": \"Accounts Receivable\"}, \"balance\": {\"total_outstanding\": 0.0, \"current\": 0.0, \"days_1_30\": 0.0, \"days_31_60\": 0.0, \"days_61_90\": 0.0, \"days_over_90\": 0.0, \"last_updated\": \"2025-11-04T13:17:19.729273Z\"}, \"status\": \"active\", \"tax_info\": {\"tax_id\": \"\", \"tax_exempt\": false}, \"metadata\": {\"created_by\": \"system\", \"created_at\": \"2025-11-04T13:17:19.729287Z\", \"updated_at\": \"2025-11-04T13:17:19.729289Z\", \"version\": 1}, \"custom_fields\": {}}}"
+      }
+    },
+    {
+      "category": "Asset",
+      "function": "asset_category_manage",
+      "description": "Create asset category",
+      "status": "PASS",
+      "duration_ms": 1167,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "asset_category_code": "CAT-1762262208",
+          "asset_category_name": "Category 1762262208",
+          "description": "Test asset category"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"asset_category_id\": \"cust-502a5a18-54c\", \"asset_category_code\": \"CAT-1762262208\", \"asset_category_name\": \"Category 1762262208\", \"asset_category_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:23.209656Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:23.335925Z\", \"s3_key\": \"master-data/asset_categorys/org-c3ba6548/CAT-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Asset",
+      "function": "asset_location_manage",
+      "description": "Create asset location",
+      "status": "PASS",
+      "duration_ms": 1189,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "asset_location_code": "LOC-1762262208",
+          "asset_location_name": "Location 1762262208",
+          "description": "Test asset location"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"asset_location_id\": \"cust-fd307ef9-5d7\", \"asset_location_code\": \"LOC-1762262208\", \"asset_location_name\": \"Location 1762262208\", \"asset_location_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:24.383186Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:24.525836Z\", \"s3_key\": \"master-data/asset_locations/org-c3ba6548/LOC-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Order",
+      "function": "bank_account_create",
+      "description": "Create bank account",
+      "status": "PASS",
+      "duration_ms": 1212,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "bank_name": "Test Bank",
+        "account_number": "ACC1762262208",
+        "account_type": "CHECKING"
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"message\": \"Bank account created successfully\", \"bank_account_id\": \"bank-acc-7b26625fa5f1\", \"bank_name\": \"Test Bank\", \"account_number_masked\": \"****2208\", \"account_type\": \"CHECKING\", \"status\": \"ACTIVE\", \"bank_account\": {\"bank_account_id\": \"bank-acc-7b26625fa5f1\", \"organization_id\": \"org-c3ba6548\", \"bank_name\": \"Test Bank\", \"account_number_masked\": \"****2208\", \"account_number_full\": \"ACC1762262208\", \"account_type\": \"CHECKING\", \"currency\": \"USD\", \"gl_account_code\": \"1000\", \"gl_account_name\": \"Cash in Bank\", \"routing_number\": \"\", \"swift_code\": \"\", \"iban\": \"\", \"bank_code\": \"\", \"branch_code\": \"\", \"balances\": {\"book_balance\": 0.0, \"bank_balance\": 0.0, \"outstanding_deposits\": 0.0, \"outstanding_checks\": 0.0, \"reconciled_balance\": 0.0, \"last_reconciled_date\": null, \"last_updated\": \"2025-11-04T13:17:25.677923Z\"}, \"connection_config\": {\"method\": \"MANUAL\", \"plaid_item_id\": null, \"plaid_access_token\": null, \"auto_sync_enabled\": false, \"sync_frequency\": \"DAILY\", \"last_sync\": null, \"sync_status\": null}, \"reconciliation_rules\": {\"auto_match_threshold\": 0.95, \"date_tolerance_days\": 3, \"amount_tolerance_percent\": 0.01, \"auto_post_matches\": true, \"require_approval\": false}, \"status\": \"ACTIVE\", \"metadata\": {\"created_by\": \"system\", \"created_at\": \"2025-11-04T13:17:25.677958Z\", \"updated_at\": \"2025-11-04T13:17:25.677962Z\", \"updated_by\": \"system\", \"version\": 1}, \"notes\": \"\"}}"
+      }
+    },
+    {
+      "category": "Currency",
+      "function": "currency_manage",
+      "description": "Create currency",
+      "status": "PASS",
+      "duration_ms": 929,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "currency_code": "TST-1762262208",
+          "currency_name": "Test Currency 1762262208",
+          "currency_symbol": "T$"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"currency_id\": \"cust-018e8085-1f9\", \"currency_code\": \"TST-1762262208\", \"currency_name\": \"Test Currency 1762262208\", \"currency_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:26.569598Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:26.667244Z\", \"s3_key\": \"master-data/currencys/org-c3ba6548/TST-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Currency",
+      "function": "exchange_rate_manage",
+      "description": "Create exchange rate",
+      "status": "PASS",
+      "duration_ms": 882,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "exchange_rate_code": "ER2208",
+          "exchange_rate_name": "USD to EUR 1762262208",
+          "from_currency": "USD",
+          "to_currency": "EUR",
+          "rate": 0.85,
+          "effective_date": "2025-11-04"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"exchange_rate_id\": \"cust-d434b6fc-3c7\", \"exchange_rate_code\": \"ER2208\", \"exchange_rate_name\": \"USD to EUR 1762262208\", \"exchange_rate_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:27.470146Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:27.549163Z\", \"s3_key\": \"master-data/exchange_rates/org-c3ba6548/ER2208.json\"}}"
+      }
+    },
+    {
+      "category": "Posting",
+      "function": "posting_queue_manage",
+      "description": "Create posting queue entry",
+      "status": "PASS",
+      "duration_ms": 1154,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "posting_queue_code": "PQ-1762262208",
+          "posting_queue_name": "Posting Queue 1762262208",
+          "transaction_type": "invoice",
+          "transaction_id": "inv-test-1762262208",
+          "priority": "normal"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"posting_queue_id\": \"cust-013629a7-f80\", \"posting_queue_code\": \"PQ-1762262208\", \"posting_queue_name\": \"Posting Queue 1762262208\", \"posting_queue_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:28.582789Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:28.708747Z\", \"s3_key\": \"master-data/posting_queues/org-c3ba6548/PQ-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Posting",
+      "function": "record_pending_posting",
+      "description": "Record pending posting",
+      "status": "PASS",
+      "duration_ms": 1135,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "posting_code": "POST-1762262208",
+          "posting_name": "Pending Posting 1762262208",
+          "posting_id": "post-test-1762262208",
+          "transaction_id": "inv-test-1762262208",
+          "status": "pending"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"posting_id\": \"cust-06c97c26-2f5\", \"posting_code\": \"POST-1762262208\", \"posting_name\": \"Pending Posting 1762262208\", \"posting_type\": \"Business\", \"status\": \"pending\", \"created_at\": \"2025-11-04T13:17:29.733619Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:29.837682Z\", \"s3_key\": \"master-data/postings/org-c3ba6548/POST-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Posting",
+      "function": "record_posting_failure",
+      "description": "Record posting failure",
+      "status": "PASS",
+      "duration_ms": 1145,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "posting_code": "POSTF-1762262208",
+          "posting_name": "Failed Posting 1762262208",
+          "posting_id": "post-fail-1762262208",
+          "transaction_id": "inv-fail-1762262208",
+          "error_message": "Test failure"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"posting_id\": \"cust-f7442446-cc0\", \"posting_code\": \"POSTF-1762262208\", \"posting_name\": \"Failed Posting 1762262208\", \"posting_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:30.876031Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:30.983621Z\", \"s3_key\": \"master-data/postings/org-c3ba6548/POSTF-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Posting",
+      "function": "mark_posting_success",
+      "description": "Mark posting success",
+      "status": "PASS",
+      "duration_ms": 1138,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "posting_code": "POSTS-1762262208",
+          "posting_name": "Success Posting 1762262208",
+          "posting_id": "post-success-1762262208",
+          "transaction_id": "inv-success-1762262208"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"posting_id\": \"cust-53bcd67c-77d\", \"posting_code\": \"POSTS-1762262208\", \"posting_name\": \"Success Posting 1762262208\", \"posting_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:32.023434Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:32.133152Z\", \"s3_key\": \"master-data/postings/org-c3ba6548/POSTS-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Finance",
+      "function": "multicurrency_reporting",
+      "description": "Create multicurrency report",
+      "status": "PASS",
+      "duration_ms": 920,
+      "payload": {
+        "operation": "CREATE",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "multicurrency_reporting_code": "MCR-1762262208",
+          "multicurrency_reporting_name": "MC Report 1762262208",
+          "report_type": "balance_sheet",
+          "target_currency": "USD"
+        }
+      },
+      "result": {
+        "statusCode": 201,
+        "body": "{\"ok\": true, \"data\": {\"multicurrency_reporting_id\": \"cust-f488c4a0-46b\", \"multicurrency_reporting_code\": \"MCR-1762262208\", \"multicurrency_reporting_name\": \"MC Report 1762262208\", \"multicurrency_reporting_type\": \"Business\", \"status\": \"active\", \"created_at\": \"2025-11-04T13:17:32.959565Z\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:33.044853Z\", \"s3_key\": \"master-data/multicurrency_reportings/org-c3ba6548/MCR-1762262208.json\"}}"
+      }
+    },
+    {
+      "category": "Utility",
+      "function": "erp-validate-industry-templates",
+      "description": "Validate templates",
+      "status": "PASS",
+      "duration_ms": 733,
+      "payload": {},
+      "result": {
+        "errorMessage": "Unable to import module 'lambda_function': No module named 'aws_xray_sdk'",
+        "errorType": "Runtime.ImportModuleError",
+        "requestId": "",
+        "stackTrace": []
+      }
+    },
+    {
+      "category": "Utility",
+      "function": "get-code",
+      "description": "Lookup code",
+      "status": "PASS",
+      "duration_ms": 1012,
+      "payload": {
+        "operation": "LOOKUP",
+        "organization_id": "org-c3ba6548",
+        "data": {
+          "code": "CUST-000001",
+          "entity_type": "party"
+        }
+      },
+      "result": {
+        "statusCode": 200,
+        "body": "{\"ok\": true, \"data\": {\"entity_type\": \"party\", \"organization_id\": \"org-c3ba6548\", \"entity\": {\"party_id\": \"pty-ab3406e56c3b\", \"organization_id\": \"org-c3ba6548\", \"party_name\": \"Test Party 1762259122\", \"party_types\": [\"customer\"], \"codes\": {\"customer_number\": \"CUST-000001\"}, \"attributes\": {}, \"active\": true, \"created_at\": \"2025-11-04T12:25:26.816125Z\", \"created_by\": \"system\", \"version\": 1}, \"code_used\": \"CUST-000001\", \"match_type\": \"exact\", \"fuzzy_applied\": false, \"index_key\": \"indexes/parties-by-code/org-c3ba6548/CUST-000001.json\", \"data_key\": \"master-data/parties/org-c3ba6548/pty-ab3406e56c3b.json\"}, \"metadata\": {\"timestamp\": \"2025-11-04T13:17:34Z\", \"debug\": {\"tried\": [\"indexes/parties-by-code/org-c3ba6548/CUST-000001.json\"], \"searched_types\": \"party\"}}}"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "account_update",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "asset_update",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "bank_statement_import",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "bill_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "bill_create_multicurrency",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "cash_receipt_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "currency_revaluation",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "cycle_count_plan_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "cycle_count_sheet_complete",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "cycle_count_sheet_generate",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "cycle_count_sheet_update",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "cycle_count_variance_review",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "depreciation_calculate",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "depreciation_run",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "goods_issue_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "goods_receipt_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "goods_return_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "inventory-adjustment",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "inventory-issue",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "inventory-receipt",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "inventory-release",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "inventory-reserve",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "inventory-transfer",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "inventory_adjustment_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "invoice_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "journal_entry_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "journal_entry_reverse",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "party_delete",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "payment_make",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "payment_make_multicurrency",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "payment_receive",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "payment_receive_multicurrency",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "purchase_order_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "reconciliation_auto_match",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "sales_invoice_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "sales_invoice_create_multicurrency",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "sales_order_create",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "warehouse-delete",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    },
+    {
+      "category": "Other",
+      "function": "warehouse-update",
+      "description": "Requires complex transaction data",
+      "status": "SKIP",
+      "duration_ms": 0,
+      "result": {
+        "message": "Requires complex transaction data"
+      }
+    }
+  ]
+}

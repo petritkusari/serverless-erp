@@ -1,0 +1,485 @@
+{
+  "summary": {
+    "total": 81,
+    "passed": 14,
+    "failed": 57,
+    "skipped": 10,
+    "pass_rate": "19.7%",
+    "coverage": "87.7%",
+    "duration": "86.5s"
+  },
+  "results": [
+    {
+      "function": "create_product",
+      "status": "FAIL",
+      "duration": 165,
+      "error": "Invalid operation"
+    },
+    {
+      "function": "products_get",
+      "status": "FAIL",
+      "duration": 3776,
+      "error": "Unknown error"
+    },
+    {
+      "function": "update_product",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No product created for update test"
+    },
+    {
+      "function": "create_party",
+      "status": "FAIL",
+      "duration": 691,
+      "error": "Required: party_types (non-empty list)"
+    },
+    {
+      "function": "party_list",
+      "status": "FAIL",
+      "duration": 1346,
+      "error": "Unknown error"
+    },
+    {
+      "function": "party_statistics",
+      "status": "FAIL",
+      "duration": 1008,
+      "error": "Unknown error"
+    },
+    {
+      "function": "party_get",
+      "status": "FAIL",
+      "duration": 1036,
+      "error": "Unknown error"
+    },
+    {
+      "function": "party_update",
+      "status": "FAIL",
+      "duration": 1049,
+      "error": "Unknown error"
+    },
+    {
+      "function": "customer_create",
+      "status": "PASS",
+      "duration": 936
+    },
+    {
+      "function": "customer_list",
+      "status": "PASS",
+      "duration": 2884
+    },
+    {
+      "function": "party_get_by_code",
+      "status": "FAIL",
+      "duration": 1023,
+      "error": "Unknown error"
+    },
+    {
+      "function": "party_search",
+      "status": "FAIL",
+      "duration": 1010,
+      "error": "Unknown error"
+    },
+    {
+      "function": "vendor_create",
+      "status": "PASS",
+      "duration": 962
+    },
+    {
+      "function": "get_fields_for_party_type",
+      "status": "FAIL",
+      "duration": 605,
+      "error": "Unknown error"
+    },
+    {
+      "function": "party_delete",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No party created for deletion test"
+    },
+    {
+      "function": "warehouse-create",
+      "status": "FAIL",
+      "duration": 957,
+      "error": "ValidationError"
+    },
+    {
+      "function": "warehouse-list",
+      "status": "PASS",
+      "duration": 3442
+    },
+    {
+      "function": "warehouse-statistics",
+      "status": "PASS",
+      "duration": 3657
+    },
+    {
+      "function": "warehouse-search",
+      "status": "PASS",
+      "duration": 3210
+    },
+    {
+      "function": "warehouse-delete",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No warehouse created for deletion test"
+    },
+    {
+      "function": "inventory-expiring",
+      "status": "PASS",
+      "duration": 913
+    },
+    {
+      "function": "inventory-balance",
+      "status": "FAIL",
+      "duration": 959,
+      "error": "ValidationError"
+    },
+    {
+      "function": "account_create",
+      "status": "PASS",
+      "duration": 975
+    },
+    {
+      "function": "account_list",
+      "status": "PASS",
+      "duration": 4601
+    },
+    {
+      "function": "account_update",
+      "status": "FAIL",
+      "duration": 497,
+      "error": "Unknown error"
+    },
+    {
+      "function": "journal_entry_list",
+      "status": "PASS",
+      "duration": 2294
+    },
+    {
+      "function": "invoice_list",
+      "status": "PASS",
+      "duration": 2548
+    },
+    {
+      "function": "bill_list",
+      "status": "PASS",
+      "duration": 2618
+    },
+    {
+      "function": "customer_aging",
+      "status": "FAIL",
+      "duration": 749,
+      "error": "Unknown operation: REPORT"
+    },
+    {
+      "function": "vendor_aging",
+      "status": "FAIL",
+      "duration": 897,
+      "error": "Unknown operation: REPORT"
+    },
+    {
+      "function": "cycle_count_report",
+      "status": "FAIL",
+      "duration": 934,
+      "error": "Unknown operation: REPORT"
+    },
+    {
+      "function": "asset_create",
+      "status": "FAIL",
+      "duration": 905,
+      "error": "Asset code must be 20 characters or less"
+    },
+    {
+      "function": "asset_list",
+      "status": "PASS",
+      "duration": 3390
+    },
+    {
+      "function": "asset_get",
+      "status": "FAIL",
+      "duration": 796,
+      "error": "Either asset_code or asset_id is required"
+    },
+    {
+      "function": "asset_update",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No asset created for update test"
+    },
+    {
+      "function": "asset_category_manage",
+      "status": "FAIL",
+      "duration": 919,
+      "error": "Missing required fields: asset_category_code, asset_category_name"
+    },
+    {
+      "function": "asset_location_manage",
+      "status": "FAIL",
+      "duration": 929,
+      "error": "Missing required fields: asset_location_code, asset_location_name"
+    },
+    {
+      "function": "bank_account_create",
+      "status": "FAIL",
+      "duration": 914,
+      "error": "bank_name and account_number are required"
+    },
+    {
+      "function": "currency_manage",
+      "status": "PASS",
+      "duration": 973
+    },
+    {
+      "function": "exchange_rate_manage",
+      "status": "FAIL",
+      "duration": 759,
+      "error": "Missing required fields: exchange_rate_code, exchange_rate_name"
+    },
+    {
+      "function": "posting_queue_manage",
+      "status": "FAIL",
+      "duration": 865,
+      "error": "Missing required fields: posting_queue_code, posting_queue_name"
+    },
+    {
+      "function": "record_pending_posting",
+      "status": "FAIL",
+      "duration": 894,
+      "error": "Missing required field: operation"
+    },
+    {
+      "function": "record_posting_failure",
+      "status": "FAIL",
+      "duration": 857,
+      "error": "Missing required field: operation"
+    },
+    {
+      "function": "mark_posting_success",
+      "status": "FAIL",
+      "duration": 824,
+      "error": "Missing required field: operation"
+    },
+    {
+      "function": "invoice_create",
+      "status": "FAIL",
+      "duration": 796,
+      "error": "Missing required fields: invoice_code, invoice_name"
+    },
+    {
+      "function": "bill_create",
+      "status": "FAIL",
+      "duration": 805,
+      "error": "Missing required fields: bill_code, bill_name"
+    },
+    {
+      "function": "journal_entry_create",
+      "status": "FAIL",
+      "duration": 766,
+      "error": "Missing required fields: journal_entry_code, journal_entry_name"
+    },
+    {
+      "function": "payment_make",
+      "status": "FAIL",
+      "duration": 775,
+      "error": "Missing required fields: payment_code, payment_name"
+    },
+    {
+      "function": "payment_receive",
+      "status": "FAIL",
+      "duration": 774,
+      "error": "Missing required fields: payment_code, payment_name"
+    },
+    {
+      "function": "cash_receipt_create",
+      "status": "FAIL",
+      "duration": 1230,
+      "error": "Unknown error"
+    },
+    {
+      "function": "sales_invoice_create",
+      "status": "FAIL",
+      "duration": 827,
+      "error": "Either sales_order_id OR direct invoice lines required"
+    },
+    {
+      "function": "sales_invoice_create_multicurrency",
+      "status": "FAIL",
+      "duration": 872,
+      "error": "Unknown error"
+    },
+    {
+      "function": "bill_create_multicurrency",
+      "status": "FAIL",
+      "duration": 806,
+      "error": "Unknown error"
+    },
+    {
+      "function": "payment_make_multicurrency",
+      "status": "FAIL",
+      "duration": 759,
+      "error": "Unknown error"
+    },
+    {
+      "function": "payment_receive_multicurrency",
+      "status": "FAIL",
+      "duration": 810,
+      "error": "Unknown error"
+    },
+    {
+      "function": "purchase_order_create",
+      "status": "FAIL",
+      "duration": 685,
+      "error": "vendor_code is required"
+    },
+    {
+      "function": "sales_order_create",
+      "status": "FAIL",
+      "duration": 832,
+      "error": "organization_id and customer_id are required"
+    },
+    {
+      "function": "inventory_adjustment_create",
+      "status": "FAIL",
+      "duration": 807,
+      "error": "Unknown error"
+    },
+    {
+      "function": "goods_receipt_create",
+      "status": "FAIL",
+      "duration": 905,
+      "error": "Unknown error"
+    },
+    {
+      "function": "goods_issue_create",
+      "status": "FAIL",
+      "duration": 814,
+      "error": "At least one line item is required"
+    },
+    {
+      "function": "goods_return_create",
+      "status": "FAIL",
+      "duration": 489,
+      "error": "Unknown error"
+    },
+    {
+      "function": "cycle_count_plan_create",
+      "status": "FAIL",
+      "duration": 948,
+      "error": "Missing required fields: cycle_count_sheet_code, cycle_count_sheet_name"
+    },
+    {
+      "function": "cycle_count_sheet_generate",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No cycle count plan created"
+    },
+    {
+      "function": "cycle_count_sheet_update",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No cycle count sheet generated"
+    },
+    {
+      "function": "cycle_count_sheet_complete",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No cycle count sheet generated"
+    },
+    {
+      "function": "cycle_count_variance_review",
+      "status": "FAIL",
+      "duration": 952,
+      "error": "Unknown operation: REVIEW"
+    },
+    {
+      "function": "journal_entry_reverse",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "Requires existing journal entry - complex setup"
+    },
+    {
+      "function": "currency_revaluation",
+      "status": "FAIL",
+      "duration": 785,
+      "error": "Unknown operation: REVALUE"
+    },
+    {
+      "function": "depreciation_calculate",
+      "status": "FAIL",
+      "duration": 999,
+      "error": "Unknown operation: CALCULATE"
+    },
+    {
+      "function": "depreciation_run",
+      "status": "FAIL",
+      "duration": 816,
+      "error": "Unknown operation: RUN"
+    },
+    {
+      "function": "reconciliation_auto_match",
+      "status": "FAIL",
+      "duration": 881,
+      "error": "Unknown operation: AUTO_MATCH"
+    },
+    {
+      "function": "bank_statement_import",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "No bank account created"
+    },
+    {
+      "function": "multicurrency_reporting",
+      "status": "FAIL",
+      "duration": 749,
+      "error": "Unknown operation: REPORT"
+    },
+    {
+      "function": "erp-validate-industry-templates",
+      "status": "FAIL",
+      "duration": 826,
+      "error": "Unknown error"
+    },
+    {
+      "function": "get-code",
+      "status": "FAIL",
+      "duration": 758,
+      "error": "Missing required field in data: code"
+    },
+    {
+      "function": "inventory-receipt",
+      "status": "FAIL",
+      "duration": 928,
+      "error": "ValidationError"
+    },
+    {
+      "function": "inventory-issue",
+      "status": "FAIL",
+      "duration": 1035,
+      "error": "ValidationError"
+    },
+    {
+      "function": "inventory-adjustment",
+      "status": "FAIL",
+      "duration": 1012,
+      "error": "ValidationError"
+    },
+    {
+      "function": "inventory-transfer",
+      "status": "SKIP",
+      "duration": 0,
+      "reason": "Requires two warehouse locations"
+    },
+    {
+      "function": "inventory-reserve",
+      "status": "FAIL",
+      "duration": 934,
+      "error": "ValidationError"
+    },
+    {
+      "function": "inventory-release",
+      "status": "FAIL",
+      "duration": 948,
+      "error": "ValidationError"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "operation": "CREATE",
+  "organization_id": "org-c3ba6548",
+  "data": {
+    "vendor_code": "VEND-TEST-001",
+    "vendor_name": "Test Supplier Inc",
+    "vendor_type": "Supplier",
+    "email": "vendor@test.com",
+    "phone": "+1-555-0299",
+    "payment_terms": "Net30",
+    "currency_code": "USD"
+  },
+  "user_context": {
+    "user_id": "usr-test-001",
+    "principal": "test@example.com"
+  }
+}

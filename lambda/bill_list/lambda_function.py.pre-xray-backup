@@ -1,0 +1,93 @@
+import json, os, boto3
+from botocore.exceptions import ClientError
+
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+s3 = boto3.client("s3", region_name=REGION)
+MAX_RESULTS = 100
+DEFAULT_RESULTS = 50
+
+def _get_json(key):
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def list_s3_objects(prefix):
+    objects = []
+    paginator = s3.get_paginator('list_objects_v2')
+    try:
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+        for page in pages:
+            if 'Contents' in page:
+                objects.extend(page['Contents'])
+    except ClientError:
+        return []
+    return objects
+
+def lambda_handler(event, context):
+    try:
+        if isinstance(event, dict):
+            if "queryStringParameters" in event:
+                params = event.get("queryStringParameters") or {}
+            else:
+                params = event
+        else:
+            params = {}
+
+        org_id = params.get("organization_id")
+        if not org_id:
+            return {"statusCode": 400, "body": json.dumps({"error": "organization_id is required"})}
+
+        vendor_code = params.get("vendor_code")
+        status = params.get("status")
+        period = params.get("period")
+        page = int(params.get("page", 1))
+        page_size = min(int(params.get("page_size", DEFAULT_RESULTS)), MAX_RESULTS)
+
+        prefix = f"transactions/invoices/purchase/{org_id}/"
+        if period:
+            yyyy, mm = period.split('-')
+            prefix += f"{yyyy}/{mm}/"
+
+        objects = list_s3_objects(prefix)
+        bills_list = []
+        for obj in objects:
+            if obj['Key'].endswith('.json'):
+                bill = _get_json(obj['Key'])
+                if bill:
+                    if vendor_code and bill.get("vendor", {}).get("vendor_code") != vendor_code:
+                        continue
+                    if status and bill.get("status") != status:
+                        continue
+                    bills_list.append({
+                        "bill_id": bill.get("bill_id"),
+                        "bill_number": bill.get("bill_number"),
+                        "bill_date": bill.get("bill_date"),
+                        "due_date": bill.get("due_date"),
+                        "vendor_code": bill.get("vendor", {}).get("vendor_code"),
+                        "vendor_name": bill.get("vendor", {}).get("vendor_name"),
+                        "status": bill.get("status"),
+                        "total_amount": bill.get("totals", {}).get("total_amount"),
+                        "balance_due": bill.get("totals", {}).get("balance_due")
+                    })
+
+        bills_list.sort(key=lambda x: x.get("bill_date", ""), reverse=True)
+        start = (page - 1) * page_size
+        end = start + page_size
+
+        return {
+            "statusCode": 200,
+            "body": json.dumps({
+                "organization_id": org_id,
+                "total_count": len(bills_list),
+                "page": page,
+                "page_size": page_size,
+                "results": bills_list[start:end]
+            })
+        }
+    except Exception as e:
+        return {"statusCode": 500, "body": json.dumps({"error": str(e)})}

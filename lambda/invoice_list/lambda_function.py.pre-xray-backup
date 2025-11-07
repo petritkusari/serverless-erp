@@ -1,0 +1,293 @@
+import json, os, boto3
+from datetime import datetime
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+MAX_RESULTS = 100
+DEFAULT_RESULTS = 50
+
+# ---------- UTILS ----------
+def _get_json(key):
+    """Read and parse JSON from S3"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        return json.loads(obj["Body"].read().decode("utf-8"))
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None
+        raise
+
+def list_s3_objects(prefix):
+    """List all objects with a given prefix"""
+    objects = []
+    paginator = s3.get_paginator('list_objects_v2')
+
+    try:
+        pages = paginator.paginate(Bucket=BUCKET, Prefix=prefix)
+        for page in pages:
+            if 'Contents' in page:
+                objects.extend(page['Contents'])
+    except ClientError:
+        return []
+
+    return objects
+
+def get_invoice_ids_from_index(index_prefix):
+    """Get invoice IDs from an index"""
+    objects = list_s3_objects(index_prefix)
+    invoice_ids = []
+
+    for obj in objects:
+        key = obj['Key']
+        if key.endswith('.json'):
+            invoice_id = key.split('/')[-1].replace('.json', '')
+            invoice_ids.append(invoice_id)
+
+    return set(invoice_ids)
+
+def get_invoice(org_id, invoice_id, invoice_date=None):
+    """Get full invoice details"""
+    # If we have the date, we can construct the exact key
+    if invoice_date:
+        yyyy, mm, dd = invoice_date.split('-')
+        invoice_key = f"transactions/invoices/sales/{org_id}/{yyyy}/{mm}/{invoice_id}.json"
+        return _get_json(invoice_key)
+
+    # Otherwise, search
+    prefix = f"transactions/invoices/sales/{org_id}/"
+    objects = list_s3_objects(prefix)
+
+    for obj in objects:
+        if invoice_id in obj['Key']:
+            return _get_json(obj['Key'])
+
+    return None
+
+def get_invoices_by_period(org_id, period):
+    """Get all invoices for a specific period (YYYY-MM)"""
+    yyyy, mm = period.split('-')
+    prefix = f"transactions/invoices/sales/{org_id}/{yyyy}/{mm}/"
+    objects = list_s3_objects(prefix)
+
+    invoice_ids = []
+    for obj in objects:
+        key = obj['Key']
+        if key.endswith('.json'):
+            parts = key.split('/')
+            if len(parts) >= 7:
+                invoice_id = parts[-1].replace('.json', '')
+                invoice_date = f"{parts[4]}-{parts[5]}-{parts[6].split('/')[0] if '/' in parts[6] else parts[6][:2]}"
+                invoice_ids.append((invoice_id, invoice_date))
+
+    return invoice_ids
+
+def filter_by_date_range(invoices, from_date, to_date):
+    """Filter invoices by date range"""
+    if not from_date and not to_date:
+        return invoices
+
+    filtered = []
+    for invoice in invoices:
+        invoice_date = invoice.get("invoice_date")
+        if not invoice_date:
+            continue
+
+        if from_date and invoice_date < from_date:
+            continue
+        if to_date and invoice_date > to_date:
+            continue
+
+        filtered.append(invoice)
+
+    return filtered
+
+def format_invoice_summary(invoice):
+    """Format invoice for list response (summary view)"""
+    return {
+        "invoice_id": invoice.get("invoice_id"),
+        "invoice_number": invoice.get("invoice_number"),
+        "invoice_date": invoice.get("invoice_date"),
+        "due_date": invoice.get("due_date"),
+        "period": invoice.get("period"),
+        "customer_code": invoice.get("customer", {}).get("customer_code"),
+        "customer_name": invoice.get("customer", {}).get("customer_name"),
+        "status": invoice.get("status"),
+        "total_amount": invoice.get("totals", {}).get("total_amount"),
+        "paid_amount": invoice.get("totals", {}).get("paid_amount"),
+        "balance_due": invoice.get("totals", {}).get("balance_due"),
+        "currency_code": invoice.get("totals", {}).get("currency_code"),
+        "journal_entry_id": invoice.get("journal_entry", {}).get("journal_entry_id"),
+        "created_by": invoice.get("metadata", {}).get("created_by")
+    }
+
+def paginate_results(results, page, page_size):
+    """Paginate results"""
+    start = (page - 1) * page_size
+    end = start + page_size
+
+    return {
+        "total_count": len(results),
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (len(results) + page_size - 1) // page_size,
+        "results": results[start:end]
+    }
+
+def lambda_handler(event, context):
+    """
+    List/search sales invoices with filtering
+
+    Query Parameters:
+    - organization_id (required)
+    - customer_code (optional): filter by customer
+    - status (optional): open/paid/overdue/draft
+    - period (optional): YYYY-MM
+    - from_date (optional): YYYY-MM-DD
+    - to_date (optional): YYYY-MM-DD
+    - page (optional): page number
+    - page_size (optional): results per page
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, dict):
+            if "queryStringParameters" in event:
+                params = event.get("queryStringParameters") or {}
+            else:
+                params = event
+        else:
+            params = {}
+
+        # Validate required parameters
+        org_id = params.get("organization_id")
+        if not org_id:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "organization_id is required"})
+            }
+
+        # Parse parameters
+        customer_code = params.get("customer_code")
+        status = params.get("status")
+        period = params.get("period")
+        from_date = params.get("from_date")
+        to_date = params.get("to_date")
+        page = int(params.get("page", 1))
+        page_size = min(int(params.get("page_size", DEFAULT_RESULTS)), MAX_RESULTS)
+
+        invoice_ids_set = None
+
+        # Strategy 1: Filter by customer (uses customer index)
+        if customer_code:
+            if period:
+                yyyy, mm = period.split('-')
+                index_prefix = f"indexes/invoices-by-customer/{org_id}/{customer_code}/{yyyy}/{mm}/"
+            else:
+                index_prefix = f"indexes/invoices-by-customer/{org_id}/{customer_code}/"
+
+            invoice_ids_set = get_invoice_ids_from_index(index_prefix)
+
+        # Strategy 2: Filter by status (uses status index)
+        if status:
+            status_index_prefix = f"indexes/invoices-by-status/{org_id}/sales/{status}/"
+            status_invoice_ids = get_invoice_ids_from_index(status_index_prefix)
+
+            if invoice_ids_set is None:
+                invoice_ids_set = status_invoice_ids
+            else:
+                invoice_ids_set = invoice_ids_set.intersection(status_invoice_ids)
+
+        # Strategy 3: Filter by period or get all
+        if period:
+            period_invoices = get_invoices_by_period(org_id, period)
+
+            if invoice_ids_set is None:
+                # Use period invoices as starting point
+                invoices_list = []
+                for invoice_id, invoice_date in period_invoices:
+                    invoice = get_invoice(org_id, invoice_id, invoice_date)
+                    if invoice:
+                        invoices_list.append(invoice)
+            else:
+                # Intersect with existing filter
+                invoices_list = []
+                for invoice_id, invoice_date in period_invoices:
+                    if invoice_id in invoice_ids_set:
+                        invoice = get_invoice(org_id, invoice_id, invoice_date)
+                        if invoice:
+                            invoices_list.append(invoice)
+        else:
+            # No period filter
+            if invoice_ids_set:
+                invoices_list = []
+                for invoice_id in invoice_ids_set:
+                    invoice = get_invoice(org_id, invoice_id)
+                    if invoice:
+                        invoices_list.append(invoice)
+            else:
+                # List all invoices for organization
+                prefix = f"transactions/invoices/sales/{org_id}/"
+                objects = list_s3_objects(prefix)
+
+                invoices_list = []
+                for obj in objects:
+                    if obj['Key'].endswith('.json'):
+                        invoice = _get_json(obj['Key'])
+                        if invoice:
+                            invoices_list.append(invoice)
+
+        # Apply date range filter
+        if from_date or to_date:
+            invoices_list = filter_by_date_range(invoices_list, from_date, to_date)
+
+        # Sort by invoice_date descending (most recent first)
+        invoices_list.sort(key=lambda x: (x.get("invoice_date", ""), x.get("invoice_number", "")), reverse=True)
+
+        # Format for response
+        invoice_summaries = [format_invoice_summary(inv) for inv in invoices_list]
+
+        # Paginate
+        result = paginate_results(invoice_summaries, page, page_size)
+
+        # Success response
+        return {
+            "statusCode": 200,
+            "body": json.dumps({
+                "organization_id": org_id,
+                "filters": {
+                    "customer_code": customer_code,
+                    "status": status,
+                    "period": period,
+                    "from_date": from_date,
+                    "to_date": to_date
+                },
+                **result
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

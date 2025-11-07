@@ -1,0 +1,18 @@
+{
+  "operation": "CREATE",
+  "payment_type": "PREPAYMENT",
+  "organization_id": "org-c3ba6548",
+  "vendor_code": "VEND-001",
+  "payment_amount": 5000.00,
+  "payment_date": "2025-10-29",
+  "payment_method": "WIRE",
+  "pay_account_code": "1000",
+  "reference_number": "WIRE-PREPAY-001",
+  "currency": "USD",
+  "notes": "Advance payment for future orders",
+  "auto_post": true,
+  "user_context": {
+    "user_id": "usr-002",
+    "username": "ap_clerk"
+  }
+}

@@ -1,0 +1,309 @@
+import json, os, datetime, boto3
+from botocore.exceptions import ClientError
+
+# ---------- ENV ----------
+BUCKET = os.environ.get("ERP_BUCKET", "erp-serv-acc-dev-europe-frankfurt")
+REGION = os.environ.get("AWS_REGION", "eu-central-1")
+
+# ---------- S3 CLIENT ----------
+s3 = boto3.client("s3", region_name=REGION)
+
+# ---------- CONSTANTS ----------
+# Fields that cannot be changed after creation
+IMMUTABLE_FIELDS = {
+    "account_id", "organization_id", "account_code",
+    "account_type", "created_at", "created_by"
+}
+
+# Fields that are system-managed
+SYSTEM_FIELDS = {"metadata", "balance"}
+
+# ---------- UTILS ----------
+def _now():
+    return datetime.datetime.utcnow()
+
+def _iso():
+    return _now().isoformat() + "Z"
+
+def _ymd():
+    t = _now()
+    return t.strftime("%Y"), t.strftime("%m"), t.strftime("%d")
+
+def _get_json_with_etag(key):
+    """Read JSON from S3 and return data with ETag"""
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        data = json.loads(obj["Body"].read().decode("utf-8"))
+        etag = obj.get("ETag", "").strip('"')
+        return data, etag
+    except ClientError as e:
+        if e.response["Error"]["Code"] in ("404", "NoSuchKey"):
+            return None, None
+        raise
+
+def _put_json_with_etag(key, data, if_match_etag):
+    """Write JSON to S3 with optimistic locking (ETag check)"""
+    try:
+        resp = s3.put_object(
+            Bucket=BUCKET,
+            Key=key,
+            Body=json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"),
+            ContentType="application/json",
+            IfMatch=if_match_etag
+        )
+        return resp.get("ETag", "").strip('"')
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "PreconditionFailed":
+            raise ValueError("Concurrent modification detected. Please retry with latest version.")
+        raise
+
+def _put_json(key, data):
+    """Write JSON to S3 without ETag check"""
+    resp = s3.put_object(
+        Bucket=BUCKET,
+        Key=key,
+        Body=json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"),
+        ContentType="application/json"
+    )
+    return resp.get("ETag", "").strip('"')
+
+def validate_updates(updates):
+    """Validate that updates don't include immutable or system fields"""
+    invalid_fields = []
+
+    for field in updates.keys():
+        if field in IMMUTABLE_FIELDS:
+            invalid_fields.append(field)
+        elif field in SYSTEM_FIELDS:
+            invalid_fields.append(field)
+
+    if invalid_fields:
+        return False, f"Cannot update immutable/system fields: {', '.join(invalid_fields)}"
+
+    return True, None
+
+def apply_updates(current_record, updates, user_id):
+    """Apply updates to current record with metadata tracking"""
+    # Create a copy of current record
+    updated_record = current_record.copy()
+
+    # Apply updates
+    for key, value in updates.items():
+        updated_record[key] = value
+
+    # Update metadata
+    version = current_record.get("metadata", {}).get("version", 1)
+    updated_record["metadata"] = {
+        "created_by": current_record.get("metadata", {}).get("created_by", "system"),
+        "created_at": current_record.get("metadata", {}).get("created_at", _iso()),
+        "updated_by": user_id,
+        "updated_at": _iso(),
+        "version": version + 1
+    }
+
+    return updated_record
+
+def update_indexes(org_id, account_code, account_id, current_record, updated_record):
+    """Update indexes if relevant fields changed"""
+    current_active = current_record.get("is_active", True)
+    new_active = updated_record.get("is_active", True)
+
+    # If active status changed, update status index
+    if current_active != new_active:
+        index_data = {
+            "account_id": account_id,
+            "account_code": account_code
+        }
+
+        if new_active:
+            # Add to active index
+            active_key = f"indexes/accounts-by-status/{org_id}/active/{account_code}.json"
+            _put_json(active_key, index_data)
+            # Remove from inactive index
+            try:
+                inactive_key = f"indexes/accounts-by-status/{org_id}/inactive/{account_code}.json"
+                s3.delete_object(Bucket=BUCKET, Key=inactive_key)
+            except:
+                pass
+        else:
+            # Add to inactive index
+            inactive_key = f"indexes/accounts-by-status/{org_id}/inactive/{account_code}.json"
+            _put_json(inactive_key, index_data)
+            # Remove from active index
+            try:
+                active_key = f"indexes/accounts-by-status/{org_id}/active/{account_code}.json"
+                s3.delete_object(Bucket=BUCKET, Key=active_key)
+            except:
+                pass
+
+def create_audit_log(org_id, account_code, account_id, user_id, changes):
+    """Create audit log entry for account update"""
+    import uuid
+from s3_paths import get_account_path
+    yyyy, mm, dd = _ymd()
+
+    audit_data = {
+        "event_type": "AccountUpdated",
+        "timestamp": _iso(),
+        "organization_id": org_id,
+        "account_id": account_id,
+        "account_code": account_code,
+        "user_id": user_id,
+        "changes": changes,
+        "event_id": str(uuid.uuid4())[:8]
+    }
+
+    audit_key = f"audit-logs/{yyyy}/{mm}/{dd}/AccountUpdated/{org_id}/{audit_data['event_id']}.json"
+    _put_json(audit_key, audit_data)
+
+def calculate_changes(current_record, updated_record):
+    """Calculate what changed between current and updated records"""
+    changes = {}
+
+    for key, new_value in updated_record.items():
+        if key in ["metadata", "balance"]:
+            continue  # Skip system fields
+
+        current_value = current_record.get(key)
+        if current_value != new_value:
+            changes[key] = {
+                "old": current_value,
+                "new": new_value
+            }
+
+    return changes
+
+def lambda_handler(event, context):
+    """
+    Update an existing GL account with optimistic locking
+
+    Expected input:
+    {
+        "organization_id": "org-c3ba6548",
+        "account_code": "1110",
+        "version": 1,
+        "updates": {
+            "account_name": "Petty Cash - Main Office",
+            "description": "Updated description",
+            "is_active": false
+        },
+        "user_id": "user-123"
+    }
+    """
+
+    try:
+        # Parse input
+        if isinstance(event, str):
+            payload = json.loads(event)
+        elif isinstance(event, dict):
+            if "body" in event:
+                payload = json.loads(event["body"])
+            else:
+                payload = event
+        else:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": "Invalid input format"})
+            }
+
+        # Validate required fields
+        required = ["organization_id", "account_code", "updates"]
+        missing = [f for f in required if f not in payload]
+        if missing:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": f"Missing required fields: {', '.join(missing)}"})
+            }
+
+        org_id = payload["organization_id"]
+        account_code = payload["account_code"]
+        updates = payload["updates"]
+        user_id = payload.get("user_id", "system")
+        expected_version = payload.get("version")
+
+        # Validate updates
+        valid, error = validate_updates(updates)
+        if not valid:
+            return {
+                "statusCode": 400,
+                "body": json.dumps({"error": error})
+            }
+
+        # Get current account with ETag
+        account_key = f"master-data/accounts/{org_id}/{account_code}.json"
+        current_record, etag = _get_json_with_etag(account_key)
+
+        if not current_record:
+            return {
+                "statusCode": 404,
+                "body": json.dumps({"error": f"Account '{account_code}' not found"})
+            }
+
+        # Check version if provided (optimistic locking)
+        if expected_version is not None:
+            current_version = current_record.get("metadata", {}).get("version", 1)
+            if current_version != expected_version:
+                return {
+                    "statusCode": 409,
+                    "body": json.dumps({
+                        "error": "Version mismatch",
+                        "message": f"Expected version {expected_version}, but current version is {current_version}",
+                        "current_version": current_version
+                    })
+                }
+
+        # Apply updates
+        updated_record = apply_updates(current_record, updates, user_id)
+
+        # Calculate changes for audit
+        changes = calculate_changes(current_record, updated_record)
+
+        # Write updated record with ETag check (optimistic locking)
+        try:
+            new_etag = _put_json_with_etag(account_key, updated_record, etag)
+        except ValueError as e:
+            return {
+                "statusCode": 409,
+                "body": json.dumps({
+                    "error": "Concurrent modification",
+                    "message": str(e)
+                })
+            }
+
+        # Update indexes if needed
+        update_indexes(org_id, account_code, current_record["account_id"], current_record, updated_record)
+
+        # Create audit log
+        create_audit_log(org_id, account_code, current_record["account_id"], user_id, changes)
+
+        # Success response
+        return {
+            "statusCode": 200,
+            "body": json.dumps({
+                "message": "Account updated successfully",
+                "account_id": current_record["account_id"],
+                "account_code": account_code,
+                "version": updated_record["metadata"]["version"],
+                "changes": changes
+            })
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+        error_msg = e.response["Error"]["Message"]
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": f"AWS Error: {error_code}",
+                "message": error_msg
+            })
+        }
+
+    except Exception as e:
+        return {
+            "statusCode": 500,
+            "body": json.dumps({
+                "error": "Internal server error",
+                "message": str(e)
+            })
+        }

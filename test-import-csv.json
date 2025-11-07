@@ -1,0 +1,13 @@
+{
+  "operation": "IMPORT_CSV",
+  "bank_account_id": "bank-acc-e53fd2b408e6",
+  "file_content_base64": "RGF0ZSxEZXNjcmlwdGlvbixBbW91bnQsVHlwZSxCYWxhbmNlCjEwLzI4LzIwMjUsIldpcmUgVHJhbnNmZXIgZnJvbSBBQ01FIENvcnAiLDE1MDAwLjAwLENSRURJVCwxMTUwMDAuMDAKMTAvMjgvMjAyNSwiQ2hlY2sgIzUwMDEgUGF5bWVudCIsMjUwMC4wMCxDUkVESVQsMTE3NTAwLjAwCjEwLzI5LzIwMjUsIldpcmUgVHJhbnNmZXIgdG8gT2ZmaWNlIFN1cHBsaWVzIEluYyIsLTUwMDAuMDAsREVCSVQsMTEyNTAwLjAwCjEwLzI5LzIwMjUsIkNoZWNrICMzMDAxIHRvIFZlbmRvciIsLTMwMDAuMDAsREVCSVQsMTA5NTAwLjAwCjEwLzI5LzIwMjUsIkJhbmsgU2VydmljZSBDaGFyZ2UiLC0yNS4wMCxERUJJVCwxMDk0NzUuMDAKMTAvMjkvMjAyNSwiV2lyZSBUcmFuc2ZlciBGZWUiLC0zMC4wMCxERUJJVCwxMDk0NDUuMDAKMTAvMjkvMjAyNSwiSW50ZXJlc3QgRWFybmVkIiwxNS41MCxDUkVESVQsMTA5NDYwLjUwCg==",
+  "file_format": "CSV",
+  "bank_format": "CHASE",
+  "skip_first_row": true,
+  "auto_match": true,
+  "user_context": {
+    "user_id": "usr-001",
+    "username": "test_user"
+  }
+}

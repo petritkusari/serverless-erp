@@ -1,0 +1,93 @@
+{
+  "Comment": "GL Journal Entry Posting Workflow with Error Handling and DLQ",
+  "StartAt": "CreateJournalEntry",
+  "States": {
+    "CreateJournalEntry": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "journal_entry_create",
+        "Payload.$": "$"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "Comment": "Retry on Lambda service errors with exponential backoff"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "SendToDLQ"
+        }
+      ],
+      "ResultSelector": {
+        "statusCode.$": "$.Payload.statusCode",
+        "body.$": "$.Payload.body"
+      },
+      "ResultPath": "$.lambdaResult",
+      "Next": "CheckResult"
+    },
+    "CheckResult": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.lambdaResult.statusCode",
+          "NumericEquals": 200,
+          "Next": "Success"
+        },
+        {
+          "Variable": "$.lambdaResult.statusCode",
+          "NumericEquals": 201,
+          "Next": "Success"
+        }
+      ],
+      "Default": "SendToDLQ"
+    },
+    "SendToDLQ": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sqs:sendMessage",
+      "Parameters": {
+        "QueueUrl": "https://sqs.eu-central-1.amazonaws.com/838559287915/erp-gl-posting-dlq",
+        "MessageBody.$": "States.JsonToString($)",
+        "MessageAttributes": {
+          "ErrorType": {
+            "DataType": "String",
+            "StringValue.$": "States.Format('{}', $.error.Error)"
+          },
+          "ErrorCause": {
+            "DataType": "String",
+            "StringValue.$": "States.Format('{}', $.error.Cause)"
+          },
+          "Timestamp": {
+            "DataType": "String",
+            "StringValue.$": "$$.State.EnteredTime"
+          },
+          "ReferenceId": {
+            "DataType": "String",
+            "StringValue.$": "States.Format('{}', $.reference_id)"
+          }
+        }
+      },
+      "ResultPath": "$.dlq_result",
+      "Next": "Failure"
+    },
+    "Success": {
+      "Type": "Succeed"
+    },
+    "Failure": {
+      "Type": "Fail",
+      "Error": "JournalEntryCreationFailed",
+      "Cause": "Failed to create journal entry after retries. Message sent to DLQ for manual review."
+    }
+  }
+}

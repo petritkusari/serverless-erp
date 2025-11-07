@@ -1,0 +1,1 @@
+{"statusCode": 201, "body": "{\"message\": \"Account created successfully\", \"account_id\": \"acc-ac378c51-6eb\", \"account_code\": \"1600\", \"account_type\": \"Asset\", \"normal_balance\": \"Debit\", \"level\": 1, \"s3_key\": \"master-data/accounts/org-c3ba6548/1600.json\"}"}

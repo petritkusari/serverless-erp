@@ -1,0 +1,21 @@
+Function Name: customer_aging
+Runtime: Python 3.12
+Handler: lambda_function.lambda_handler
+Architecture: ARM64
+Memory: 512 MB
+Timeout: 60 seconds
+IAM Role: ERP-Lambda-Execution-Role
+
+Environment Variables:
+  ERP_BUCKET: erp-serv-acc-dev-europe-frankfurt
+
+Required S3 Permissions:
+  - s3:GetObject on master-data/customers/*
+  - s3:GetObject on transactions/invoices/sales/*
+  - s3:ListBucket on indexes/invoices-by-customer/*
+  - s3:PutObject on reports/ar-aging/* (if save_report=true)
+
+Description:
+Generates Accounts Receivable aging report showing outstanding invoices
+grouped by age buckets (Current, 1-30, 31-60, 61-90, 90+ days).
+Helps track collections and identify overdue accounts.

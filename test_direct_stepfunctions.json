@@ -1,0 +1,29 @@
+{
+  "organization_id": "org-c3ba6548",
+  "entry_date": "2025-11-02",
+  "entry_type": "ADJUSTMENT",
+  "reference_type": "ROUNDING_ADJUSTMENT",
+  "reference_id": "loc-test_prd-test",
+  "reference_number": "ROUND-TEST-001",
+  "description": "Test GL posting via Step Functions",
+  "lines": [
+    {
+      "line_number": 1,
+      "account_code": "5400",
+      "debit": 10.00,
+      "credit": 0.00,
+      "description": "Test adjustment - DR side"
+    },
+    {
+      "line_number": 2,
+      "account_code": "1200",
+      "debit": 0.00,
+      "credit": 10.00,
+      "description": "Test adjustment - CR side"
+    }
+  ],
+  "auto_post": true,
+  "user_context": {
+    "user_id": "stepfunctions-direct-test"
+  }
+}

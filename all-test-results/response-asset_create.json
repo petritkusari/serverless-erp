@@ -1,0 +1,1 @@
+{"statusCode": 400, "body": "{\"error\": \"Missing required fields: asset_name, category_code, acquisition_date, original_cost\"}"}

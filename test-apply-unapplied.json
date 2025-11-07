@@ -1,0 +1,15 @@
+{
+  "operation": "APPLY_UNAPPLIED",
+  "payment_id": "pmt-vend-c21970da390b",
+  "allocations": [
+    {
+      "bill_id": "bill-9d273e1c-78a",
+      "bill_date": "2025-10-25",
+      "amount": 1000.00
+    }
+  ],
+  "user_context": {
+    "user_id": "usr-002",
+    "username": "ap_clerk"
+  }
+}
